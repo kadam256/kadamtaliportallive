@@ -1052,14 +1052,27 @@
         const FIREBASE_CONFIG_KEY = 'KADAMTALI_FIREBASE_CONFIG_V1';
         let fbApp = null, fbAuth = null, fbDb = null, fbUnsub = null, isCloudLoggedIn = false;
 
-        function getSavedFirebaseConfig() {
-            try {
-                const raw = localStorage.getItem(FIREBASE_CONFIG_KEY);
-                if (!raw) return null;
-                const cfg = JSON.parse(raw);
-                return (cfg && cfg.apiKey && cfg.projectId) ? cfg : null;
-            } catch (e) { return null; }
+       const DEFAULT_FIREBASE_CONFIG = {
+    apiKey: "AIzaSyCQnDN55tJs9KetIvzzaMRbAZNPEsP3BrI",
+    authDomain: "kadamtaliportal.firebaseapp.com",
+    projectId: "kadamtaliportal",
+    storageBucket: "kadamtaliportal.firebasestorage.app",
+    messagingSenderId: "137526545585",
+    appId: "1:137526545585:web:4eda6da6e532fdfffda690"
+};
+
+function getSavedFirebaseConfig() {
+    try {
+        const raw = localStorage.getItem(FIREBASE_CONFIG_KEY);
+        if (raw) {
+            const cfg = JSON.parse(raw);
+            if (cfg && cfg.apiKey && cfg.projectId) {
+                return cfg;
+            }
         }
+    } catch (e) {}
+    return DEFAULT_FIREBASE_CONFIG;
+}
 
         function updateCloudBadge(text, mode = 'local') {
             const el = document.getElementById('cloud-sync-badge');

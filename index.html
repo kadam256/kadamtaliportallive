@@ -623,8 +623,20 @@
                                 <tbody id="marks-entry-tbody" class="divide-y divide-slate-200"></tbody>
                             </table>
                         </div>
-                        <button type="button" onclick="saveCurrentStudentMarks(true)" class="px-6 py-2.5 rounded-xl bg-emerald-800 text-white font-bold text-sm cursor-pointer">💾 নম্বর স্থায়ীভাবে সংরক্ষণ করুন</button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="saveCurrentStudentMarks(true)" class="px-6 py-2.5 rounded-xl bg-emerald-800 text-white font-bold text-sm cursor-pointer">💾 নম্বর স্থায়ীভাবে সংরক্ষণ করুন</button>
+                            <button type="button" onclick="deleteCurrentStudentRecord()" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm cursor-pointer">🗑️ এই শিক্ষার্থীর তথ্য ও নম্বর মুছুন</button>
+                        </div>
+                        <div class="border-t pt-4 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="text-xs font-bold text-emerald-950">📋 সংরক্ষিত শিক্ষার্থীর তালিকা (যেকোনো সাল/পরীক্ষার তালিকা থেকে সরাসরি মুছুন)</div>
+                                <span id="saved-students-count" class="text-[11px] text-slate-500"></span>
+                            </div>
+                            <div id="admin-students-list" class="max-h-56 overflow-y-auto space-y-1.5 text-xs"></div>
+                        </div>
                     </div>
+
+
 
                     <div id="admin-tab-subjects" class="hidden space-y-4">
                         <div class="bg-slate-50 border rounded-xl p-4 space-y-3">
@@ -968,10 +980,62 @@
         function addCustomSubject() { const name = document.getElementById('custom-sub-name').value.trim(); const full = Number(document.getElementById('custom-sub-full').value || 100); if (!name) return; DB.subjects.push({ name, full }); persistDB(); renderSubjectsManager(); document.getElementById('custom-sub-name').value = ''; showToast(`${name} যুক্ত হয়েছে!`); }
         function removeSubject(i) { DB.subjects.splice(i, 1); persistDB(); renderSubjectsManager(); }
         function getEntryKey() { return `${document.getElementById('entry-year').value}|${document.getElementById('entry-class').value}|${document.getElementById('entry-group').value}|${document.getElementById('entry-exam').value}|${document.getElementById('entry-roll').value.trim()}`; }
+                function performStudentDelete(key) {
+            const stu = DB.students && DB.students[key];
+            if (!stu) { showToast('রেকর্ডটি পাওয়া যায়নি।', 'error'); return; }
+            const label = `${stu.name || 'নামহীন'} (রোল ${stu.roll}, ${stu.class} শ্রেণি, ${stu.exam}, ${stu.year || '2026'})`;
+            if (!confirm(`${label}-এর নাম ও সব নম্বর স্থায়ীভাবে মুছে ফেলতে চান?`)) return;
+
+            delete DB.students[key];
+            _pendingDeletedStudentKeys.add(key);
+
+            // Immediately update localStorage without letting old snapshot resurrect it
+            try {
+                if (DB && 'pin' in DB) delete DB.pin;
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
+            } catch (e) {}
+
+            persistDB();
+            syncDeletedStudentsToCloud([key]);
+
+            const msSec = document.getElementById('marksheet-section');
+            if (msSec) msSec.classList.add('hidden');
+            const errMsg = document.getElementById('search-error-msg');
+            if (errMsg) errMsg.classList.add('hidden');
+
+            if (getEntryKey() === key) loadStudentForEntry();
+            renderAdminStudentsList();
+            renderClassSheet();
+            showToast('শিক্ষার্থীর তথ্য ও নম্বর স্থায়ীভাবে মুছে ফেলা হয়েছে!');
+        }
+        function deleteStudentByKey(key) {
+            performStudentDelete(key);
+        }
+        function renderAdminStudentsList() {
+            const wrap = document.getElementById('admin-students-list');
+            const cnt = document.getElementById('saved-students-count');
+            if (!wrap) return;
+            const entries = Object.entries(DB.students || {}).sort((a, b) => {
+                const sa = a[1] || {}, sb = b[1] || {};
+                return String(sb.year || '2026').localeCompare(String(sa.year || '2026')) || Number(sa.roll || 0) - Number(sb.roll || 0);
+            });
+            if (cnt) cnt.textContent = `মোট: ${entries.length} জন`;
+            if (!entries.length) {
+                wrap.innerHTML = '<div class="text-slate-500 border rounded-xl p-3 bg-slate-50">কোনো সংরক্ষিত শিক্ষার্থী নেই।</div>';
+                return;
+            }
+            wrap.innerHTML = entries.map(([key, s]) => {
+                const safeKey = encodeURIComponent(key);
+                return `<div class="flex flex-wrap items-center justify-between gap-2 border rounded-xl px-3 py-2 bg-slate-50">
+                    <div class="min-w-0"><b>${s.name || 'নামহীন'}</b> • রোল ${s.roll || '-'} • ${s.class || ''} (${s.group || ''}) • ${s.exam || ''} • <b>${s.year || '2026'}</b></div>
+                    <button type="button" onclick="deleteStudentByKey(decodeURIComponent('${safeKey}'))" class="px-2.5 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold cursor-pointer shrink-0">🗑️ ডিলিট</button>
+                </div>`;
+            }).join('');
+        }
         function loadStudentForEntry() {
             const stu = DB.students[getEntryKey()] || { name: '', father: '', mother: '', marks: {} };
             document.getElementById('entry-name').value = stu.name || ''; document.getElementById('entry-father').value = stu.father || ''; document.getElementById('entry-mother').value = stu.mother || '';
-            document.getElementById('marks-entry-tbody').innerHTML = DB.subjects.map((sub, i) => {
+            renderAdminStudentsList(); document.getElementById('marks-entry-tbody').innerHTML = DB.subjects.map((sub, i) => {
                 const m = (stu.marks && stu.marks[sub.name]) || { cq: '', mcq: '', prac: '' };
                 const t = (m.cq !== '' || m.mcq !== '' || m.prac !== '') ? (Number(m.cq || 0) + Number(m.mcq || 0) + Number(m.prac || 0)) : '-';
                 return `<tr><td class="px-3 py-2 font-semibold">${sub.name}</td><td class="px-2 py-2 text-center text-slate-500">${sub.full}</td><td class="px-2 py-1"><input type="number" min="0" max="100" value="${m.cq}" oninput="autoSaveSubject(${i})" id="inp-cq-${i}" class="w-full px-2 py-1 border rounded text-center"></td><td class="px-2 py-1"><input type="number" min="0" max="100" value="${m.mcq}" oninput="autoSaveSubject(${i})" id="inp-mcq-${i}" class="w-full px-2 py-1 border rounded text-center"></td><td class="px-2 py-1"><input type="number" min="0" max="100" value="${m.prac}" oninput="autoSaveSubject(${i})" id="inp-prac-${i}" class="w-full px-2 py-1 border rounded text-center"></td><td class="px-2 py-2 text-center font-bold text-emerald-800" id="inp-total-${i}">${t}</td></tr>`;
@@ -981,6 +1045,14 @@
         function autoSaveDraftInfo() { const s = ensureStudent(); s.name = document.getElementById('entry-name').value.trim(); s.father = document.getElementById('entry-father').value.trim(); s.mother = document.getElementById('entry-mother').value.trim(); persistDB(); }
         function autoSaveSubject(i) { const sub = DB.subjects[i]; const cq = document.getElementById(`inp-cq-${i}`).value; const mcq = document.getElementById(`inp-mcq-${i}`).value; const prac = document.getElementById(`inp-prac-${i}`).value; document.getElementById(`inp-total-${i}`).textContent = (cq !== '' || mcq !== '' || prac !== '') ? (Number(cq||0)+Number(mcq||0)+Number(prac||0)) : '-'; const s = ensureStudent(); s.marks = s.marks || {}; if (cq !== '' || mcq !== '' || prac !== '') s.marks[sub.name] = { cq: cq === '' ? '' : Number(cq), mcq: mcq === '' ? '' : Number(mcq), prac: prac === '' ? '' : Number(prac) }; persistDB(); }
         function saveCurrentStudentMarks(notify) { const s = ensureStudent(); s.name = document.getElementById('entry-name').value.trim() || `রোল ${s.roll}`; DB.subjects.forEach((_, i) => autoSaveSubject(i)); persistDB(); renderClassSheet(); if (notify) showToast('নম্বর স্থায়ীভাবে সংরক্ষিত হয়েছে!'); }
+        function deleteCurrentStudentRecord() {
+            const key = getEntryKey();
+            if (!DB.students || !DB.students[key]) {
+                showToast('এই সাল, শ্রেণি, বিভাগ, পরীক্ষা ও রোলের কোনো সংরক্ষিত শিক্ষার্থী পাওয়া যায়নি।', 'error');
+                return;
+            }
+            performStudentDelete(key);
+        }
         function exportBackupJSON() { const blob = new Blob([JSON.stringify(DB, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Kadamtali_Backup_${new Date().toISOString().slice(0,10)}.json`; a.click(); showToast('ব্যাকআপ ডাউনলোড হয়েছে!'); }
         function importAndMergeJSON(e) { const file = e.target.files[0]; if (!file) return; const r = new FileReader(); r.onload = ev => { try { const inc = JSON.parse(ev.target.result); if (inc.subjects) inc.subjects.forEach(sub => { if (!DB.subjects.some(x => x.name === sub.name)) DB.subjects.push(sub); }); if (inc.students) Object.keys(inc.students).forEach(k => { if (!DB.students[k]) DB.students[k] = inc.students[k]; else { DB.students[k].marks = Object.assign({}, DB.students[k].marks || {}, inc.students[k].marks || {}); if (inc.students[k].name) DB.students[k].name = inc.students[k].name; } }); persistDB(); renderClassSheet(); showToast('ডাটা মার্জ হয়েছে!'); } catch { showToast('ভুল JSON ফাইল!', 'error'); } }; r.readAsText(file); e.target.value = ''; }
         function addNotice() { const title = document.getElementById('notice-title-input').value.trim(); const date = document.getElementById('notice-date-input').value || new Date().toISOString().slice(0,10); const body = document.getElementById('notice-body-input').value.trim(); const file = document.getElementById('notice-pdf-input').files[0]; if (!title) return; const saveEntry = (pdfName = '', pdfData = '') => { DB.notices.unshift({ id: Date.now(), title, date, body, pdfName, pdfData }); persistDB(); renderNotices(); document.getElementById('notice-title-input').value = ''; document.getElementById('notice-body-input').value = ''; document.getElementById('notice-pdf-input').value = ''; showToast('নোটিশ প্রকাশিত হয়েছে!'); }; if (file) { const reader = new FileReader(); reader.onload = ev => saveEntry(file.name, ev.target.result); reader.readAsDataURL(file); } else saveEntry(); }
@@ -1207,7 +1279,9 @@ function getSavedFirebaseConfig() {
                     if (doc.exists) {
                         const cloudData = doc.data();
                         if (cloudData && cloudData.students) {
-                            DB = Object.assign({}, DB, cloudData);
+                            const cloudStudents = Object.assign({}, cloudData.students || {});
+                            _pendingDeletedStudentKeys.forEach(k => delete cloudStudents[k]);
+                            DB = Object.assign({}, DB, cloudData, { students: cloudStudents });
                             DB.subjects = DB.subjects || JSON.parse(JSON.stringify(BASE_SUBJECTS));
                             DB.admissions = DB.admissions || [];
                             DB.gallery = DB.gallery || [];
@@ -1261,26 +1335,79 @@ function getSavedFirebaseConfig() {
         }
 
         let _cloudSyncTimer = null;
+        let _pendingDeletedStudentKeys = new Set();
         const _origPersistDB = persistDB;
+
+        function syncDeletedStudentsToCloud(keys) {
+            if (!fbDb || !isCloudLoggedIn || !keys || !keys.length) return;
+            const FieldValue = (typeof firebase !== 'undefined' && firebase.firestore && firebase.firestore.FieldValue) ? firebase.firestore.FieldValue : null;
+            if (!FieldValue) return;
+            const updates = { updatedAt: new Date().toISOString() };
+            keys.forEach(k => {
+                // Escape dots safely by using Firestore update() with FieldPath or set() fallback
+                if (!k.includes('.')) {
+                    updates['students.' + k] = FieldValue.delete();
+                }
+            });
+            const docRef = fbDb.collection('portal').doc('kadamtali_v1');
+            const fpUpdates = keys.map(k => ({ key: k, parts: k.split('.') }));
+            // Use transaction to guarantee exact key deletion from students map regardless of dots/pipes
+            fbDb.runTransaction(async tx => {
+                const snap = await tx.get(docRef);
+                if (!snap.exists) return;
+                const data = snap.data() || {};
+                const students = Object.assign({}, data.students || {});
+                let changed = false;
+                keys.forEach(k => {
+                    if (Object.prototype.hasOwnProperty.call(students, k)) {
+                        delete students[k];
+                        changed = true;
+                    }
+                });
+                if (changed) {
+                    tx.set(docRef, { students: students, updatedAt: new Date().toISOString() }, { merge: false });
+                }
+            }).then(() => {
+                keys.forEach(k => _pendingDeletedStudentKeys.delete(k));
+                updateCloudBadge('🟢 লাইভ সিঙ্ক হয়েছে', 'live');
+            }).catch(() => {
+                // Fallback if transaction fails
+                if (Object.keys(updates).length > 1) {
+                    docRef.set(updates, { merge: true }).catch(() => {});
+                }
+            });
+        }
+
         persistDB = function() {
             _origPersistDB();
             if (fbDb && isCloudLoggedIn) {
                 clearTimeout(_cloudSyncTimer);
+                const keysToDelete = Array.from(_pendingDeletedStudentKeys);
                 _cloudSyncTimer = setTimeout(() => {
+                    const cleanStudents = Object.assign({}, DB.students || {});
+                    keysToDelete.forEach(k => delete cleanStudents[k]);
                     const payload = {
                         schoolName: DB.schoolName,
                         subjects: DB.subjects,
-                        students: DB.students,
+                        students: cleanStudents,
                         admissions: DB.admissions,
                         gallery: (DB.gallery || []).slice(0, 20),
                         notices: DB.notices,
                         staff: DB.staff,
                         updatedAt: new Date().toISOString()
                     };
-                    fbDb.collection('portal').doc('kadamtali_v1').set(payload, { merge: true })
-                        .then(() => updateCloudBadge('🟢 লাইভ সিঙ্ক হয়েছে', 'live'))
+                    // Use merge: false on students replacement if deletions happened, or merge: true otherwise
+                    const docRef = fbDb.collection('portal').doc('kadamtali_v1');
+                    const writePromise = keysToDelete.length
+                        ? docRef.set(payload, { merge: false })
+                        : docRef.set(payload, { merge: true });
+                    writePromise
+                        .then(() => {
+                            keysToDelete.forEach(k => _pendingDeletedStudentKeys.delete(k));
+                            updateCloudBadge('🟢 লাইভ সিঙ্ক হয়েছে', 'live');
+                        })
                         .catch(() => updateCloudBadge('⚠️ ক্লাউড সেভ ব্যর্থ', 'local'));
-                }, 350);
+                }, 200);
             }
         };
 

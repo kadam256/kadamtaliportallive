@@ -491,13 +491,13 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h2 class="text-xl font-bold text-emerald-950">🖼️ প্রতিষ্ঠান ও উৎসব গ্যালারি</h2>
-                        <p class="text-xs text-slate-600">বিদ্যালয়ের বিভিন্ন অনুষ্ঠান, উৎসব ও স্মরণীয় ছবি দেখুন। ছবি আপলোড ও মুছতে অ্যাডমিন পিন (PIN) প্রয়োজন।</p>
+                        <p class="text-xs text-slate-600">বিদ্যালয়ের বিভিন্ন অনুষ্ঠান, উৎসব ও স্মরণীয় ছবি দেখুন। ছবি আপলোড ও মুছতে অ্যাডমিন জিমেইল ও পাসওয়ার্ড প্রয়োজন।</p>
                     </div>
                     <div id="gallery-auth-badge" class="flex items-center gap-2"></div>
                 </div>
                 <div id="gallery-admin-gate" class="flex flex-wrap items-center justify-between gap-3 bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-xs">
                     <div class="font-semibold text-amber-950">🔒 গ্যালারিতে ছবি আপলোড ও মুছার ক্ষমতা শুধু অ্যাডমিন/শিক্ষক প্যানেলের।</div>
-                    <button type="button" onclick="openAdminModal('gallery')" class="px-4 py-2 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white font-bold cursor-pointer">🔐 অ্যাডমিন পিন দিয়ে আনলক করুন</button>
+                    <button type="button" onclick="openAdminModal('gallery')" class="px-4 py-2 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white font-bold cursor-pointer">🔐 জিমেইল দিয়ে লগইন করুন</button>
                 </div>
                 <form id="gallery-upload-form" onsubmit="uploadGalleryPhoto(event)" class="hidden grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border">
                     <input id="gal-title" type="text" required placeholder="ছবির শিরোনাম (যেমন: বিজয় দিবস)" class="sm:col-span-2 px-3 py-2 rounded-xl border text-sm bg-white">
@@ -565,16 +565,11 @@
             </div>
             <div id="admin-login-view" class="p-6 sm:p-8 max-w-md mx-auto w-full text-center space-y-4">
                 <h3 class="text-lg font-bold text-emerald-950">শিক্ষক / অ্যাডমিন লগইন</h3>
-                <p class="text-xs text-slate-600">লাইভ ক্লাউড এন্ট্রির জন্য Firebase ইমেইল ও পাসওয়ার্ড ব্যবহার করুন (অথবা লোকাল টেস্টে PIN: <b class="text-emerald-800">1234</b>)।</p>
+                <p class="text-xs text-slate-600">গ্যালারি, নম্বর এন্ট্রি ও সেটিংসের জন্য আপনার অনুমোদিত Firebase জিমেইল ও পাসওয়ার্ড ব্যবহার করুন।</p>
                 <div id="cloud-login-box" class="space-y-2.5 text-left">
                     <input id="teacher-email-input" type="email" placeholder="শিক্ষকের ইমেইল (যেমন: teacher@school.edu)" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm">
                     <input id="teacher-pass-input" type="password" placeholder="পাসওয়ার্ড" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm" onkeydown="if(event.key==='Enter') loginWithFirebaseEmail()">
                     <button type="button" onclick="loginWithFirebaseEmail()" class="w-full py-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold cursor-pointer">☁️ ক্লাউড লগইন করুন</button>
-                </div>
-                <div class="border-t pt-3 space-y-2">
-                    <div class="text-[11px] text-slate-500">অথবা লোকাল PIN লগইন (শুধু এই ব্রাউজারের জন্য)</div>
-                    <input id="admin-pin-input" type="password" inputmode="numeric" placeholder="পিন লিখুন" class="w-full px-4 py-2.5 text-center text-base tracking-widest rounded-xl border border-slate-300" onkeydown="if(event.key==='Enter') verifyAdminPin()">
-                    <button type="button" onclick="verifyAdminPin()" class="w-full py-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-bold text-sm cursor-pointer">PIN দিয়ে লগইন</button>
                 </div>
                 <div id="admin-login-error" class="hidden text-xs font-bold text-rose-600">ভুল তথ্য বা লগইন ব্যর্থ!</div>
             </div>
@@ -705,11 +700,16 @@
                     </div>
 
                     <div id="admin-tab-staff" class="hidden space-y-4">
-                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border">
+                        <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 bg-slate-50 p-4 rounded-xl border items-center">
                             <input id="staff-name-input" type="text" placeholder="নাম" class="px-3 py-2 rounded-xl border text-sm bg-white">
                             <input id="staff-role-input" type="text" placeholder="পদবি" class="px-3 py-2 rounded-xl border text-sm bg-white">
                             <input id="staff-phone-input" type="text" placeholder="মোবাইল" class="px-3 py-2 rounded-xl border text-sm bg-white">
-                            <button type="button" onclick="addStaff()" class="py-2 rounded-xl bg-emerald-800 text-white font-bold text-sm cursor-pointer">+ যোগ করুন</button>
+                            <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl border bg-white text-xs cursor-pointer">
+                                <span>🖼️ ছবি</span>
+                                <input id="staff-photo-input" type="file" accept="image/*" onchange="previewStaffPhoto(event)" class="hidden">
+                                <img id="staff-photo-preview" src="" alt="" class="hidden w-7 h-7 rounded-full object-cover border">
+                            </label>
+                            <button type="button" onclick="addStaff()" class="py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm cursor-pointer">+ যোগ করুন</button>
                         </div>
                         <div id="admin-staff-list" class="space-y-2"></div>
                     </div>
@@ -727,7 +727,6 @@
             </div>
             <div class="p-5 space-y-4">
                 <div><label class="block text-xs font-bold mb-1">বিদ্যালয়ের নাম</label><input id="set-school-name" type="text" class="w-full px-3 py-2 rounded-xl border text-sm"></div>
-                <div><label class="block text-xs font-bold mb-1">নতুন পিন (PIN)</label><input id="set-pin" type="password" placeholder="খালি রাখলে আগেরটি থাকবে" class="w-full px-3 py-2 rounded-xl border text-sm"></div>
                 <div class="border-t pt-3 space-y-2">
                     <div class="text-xs font-bold text-emerald-950">☁️ Firebase ক্লাউড কনফিগারেশন (JSON)</div>
                     <textarea id="set-firebase-config" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full px-3 py-2 rounded-xl border text-xs font-mono"></textarea>
@@ -759,7 +758,7 @@
             { name: 'তথ্য ও যোগাযোগ প্রযুক্তি', full: 50 }
         ];
         const SEED_DATA = {
-            pin: '1234', schoolName: 'কদমতলী উচ্চ বিদ্যালয়',
+            schoolName: 'কদমতলী উচ্চ বিদ্যালয়',
             subjects: JSON.parse(JSON.stringify(BASE_SUBJECTS)),
             students: {
                 '৬ষ্ঠ|সাধারণ|অর্ধবার্ষিক পরীক্ষা|1': { class: '৬ষ্ঠ', group: 'সাধারণ', exam: 'অর্ধবার্ষিক পরীক্ষা', roll: 1, name: 'মো: রাফি ইসলাম', father: 'মো: রফিকুল ইসলাম', mother: 'মোছা: রাবেয়া বেগম', marks: { 'বাংলা ১ম পত্র': { cq: 58, mcq: 26, prac: 0 }, 'গণিত': { cq: 62, mcq: 27, prac: 0 } } },
@@ -775,12 +774,12 @@
         function loadDB() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw) { const p = JSON.parse(raw); if (p && p.students) { p.subjects = p.subjects || JSON.parse(JSON.stringify(BASE_SUBJECTS)); p.admissions = p.admissions || []; return p; } }
+                if (raw) { const p = JSON.parse(raw); if (p && p.students) { delete p.pin; p.subjects = p.subjects || JSON.parse(JSON.stringify(BASE_SUBJECTS)); p.admissions = p.admissions || []; return p; } }
             } catch (e) {}
             return JSON.parse(JSON.stringify(SEED_DATA));
         }
         function persistDB() {
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); const st = document.getElementById('autosave-status'); if (st) st.textContent = `সর্বশেষ সংরক্ষিত: ${new Date().toLocaleTimeString('bn-BD')}`; } catch (e) {}
+            try { if (DB && 'pin' in DB) delete DB.pin; localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); const st = document.getElementById('autosave-status'); if (st) st.textContent = `সর্বশেষ সংরক্ষিত: ${new Date().toLocaleTimeString('bn-BD')}`; } catch (e) {}
         }
         function showToast(msg, type = 'success') {
             const c = document.getElementById('toast-container'); const d = document.createElement('div');
@@ -794,7 +793,6 @@
             });
             if (tab === 'class-sheet') renderClassSheet();
             if (tab === 'admission') renderAdmissions();
-            if (tab === 'gallery') renderGallery();
             if (tab === 'gallery') renderGallery(); if (tab === 'notices') renderNotices();
             if (tab === 'staff') renderStaff();
         }
@@ -920,15 +918,47 @@
         // Admin & Other Handlers
         let isAdminLoggedIn = false;
         let pendingAdminTab = 'marks';
+        function showAdminDashboard(tab) {
+            isAdminLoggedIn = true;
+            const err = document.getElementById('admin-login-error');
+            if (err) err.classList.add('hidden');
+            document.getElementById('admin-login-view').classList.add('hidden');
+            document.getElementById('admin-dashboard-view').classList.remove('hidden');
+            updateGalleryAuthUI();
+            renderGallery();
+            switchAdminTab(tab || pendingAdminTab || 'marks');
+        }
         function openAdminModal(tab = 'marks') {
             pendingAdminTab = tab;
             document.getElementById('admin-modal').classList.remove('hidden');
-            if (isAdminLoggedIn) { document.getElementById('admin-login-view').classList.add('hidden'); document.getElementById('admin-dashboard-view').classList.remove('hidden'); switchAdminTab(tab); }
-            else { document.getElementById('admin-login-view').classList.remove('hidden'); document.getElementById('admin-dashboard-view').classList.add('hidden'); document.getElementById('admin-pin-input').value = ''; setTimeout(() => document.getElementById('admin-pin-input').focus(), 30); }
+            const authUser = (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length) ? firebase.auth().currentUser : null;
+            if (isAdminLoggedIn || authUser) {
+                showAdminDashboard(tab);
+            } else {
+                document.getElementById('admin-login-view').classList.remove('hidden');
+                document.getElementById('admin-dashboard-view').classList.add('hidden');
+                const err = document.getElementById('admin-login-error');
+                if (err) err.classList.add('hidden');
+            }
         }
         function closeAdminModal() { document.getElementById('admin-modal').classList.add('hidden'); }
-        function verifyAdminPin() { if (document.getElementById('admin-pin-input').value.trim() === (DB.pin || '1234')) { isAdminLoggedIn = true; document.getElementById('admin-login-view').classList.add('hidden'); document.getElementById('admin-dashboard-view').classList.remove('hidden'); updateGalleryAuthUI(); renderGallery(); switchAdminTab(pendingAdminTab || 'marks'); showToast('লগইন সফল!'); } else { document.getElementById('admin-login-error').classList.remove('hidden'); } }
-        function logoutAdmin() { isAdminLoggedIn = false; updateGalleryAuthUI(); renderGallery(); closeAdminModal(); }
+        function verifyAdminPin() {
+            const err = document.getElementById('admin-login-error');
+            if (err) {
+                err.textContent = 'PIN লগইন বন্ধ করা হয়েছে। অনুগ্রহ করে জিমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।';
+                err.classList.remove('hidden');
+            }
+            showToast('PIN লগইন বন্ধ করা হয়েছে। জিমেইল দিয়ে লগইন করুন।', 'error');
+        }
+        function logoutAdmin() {
+            isAdminLoggedIn = false;
+            if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length) {
+                firebase.auth().signOut().catch(() => {});
+            }
+            updateGalleryAuthUI();
+            renderGallery();
+            closeAdminModal();
+        }
         function switchAdminTab(tab) {
             ['marks', 'subjects', 'backup', 'gallery', 'notices', 'staff'].forEach(t => { document.getElementById(`admin-tab-${t}`).classList.toggle('hidden', t !== tab); document.getElementById(`tab-btn-${t}`).className = t === tab ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-white cursor-pointer' : 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 cursor-pointer'; });
             if (tab === 'marks') loadStudentForEntry(); if (tab === 'subjects') renderSubjectsManager(); if (tab === 'gallery') renderGallery(); if (tab === 'notices') renderNotices(); if (tab === 'staff') renderStaff();
@@ -958,12 +988,74 @@
         function closePdfModal() { document.getElementById('pdf-viewer-frame').src = ''; document.getElementById('pdf-modal').classList.add('hidden'); }
         function renderNotices() { document.getElementById('public-notices-list').innerHTML = DB.notices.map(n => `<div class="border rounded-2xl p-4 bg-slate-50 space-y-2"><div class="text-xs font-bold text-emerald-700">${n.date}</div><div class="font-bold text-slate-900">${n.title}</div>${n.body ? `<div class="text-xs text-slate-600">${n.body}</div>` : ''}${n.pdfData ? `<div class="pt-1 flex flex-wrap gap-2"><button type="button" onclick="openPdfModal('${n.title.replace(/'/g,"")}', '${n.pdfData}')" class="px-3 py-1.5 rounded-lg bg-emerald-800 text-white text-xs font-bold cursor-pointer">📄 PDF দেখুন</button><a href="${n.pdfData}" download="${n.pdfName || 'notice.pdf'}" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-xs font-bold">⬇️ ডাউনলোড</a></div>` : ''}</div>`).join(''); document.getElementById('admin-notices-list').innerHTML = DB.notices.map(n => `<div class="flex items-center justify-between border rounded-xl p-3 text-xs"><div><b>${n.title}</b> ${n.pdfName ? `<span class="text-emerald-700">[PDF: ${n.pdfName}]</span>` : ''}</div><button type="button" onclick="deleteNotice(${n.id})" class="px-2 py-1 rounded bg-rose-100 text-rose-700 font-bold cursor-pointer">মুছুন</button></div>`).join(''); }
         function deleteNotice(id) { DB.notices = DB.notices.filter(n => n.id !== id); persistDB(); renderNotices(); }
-        function addStaff() { const name = document.getElementById('staff-name-input').value.trim(); const role = document.getElementById('staff-role-input').value.trim(); const phone = document.getElementById('staff-phone-input').value.trim(); if (!name) return; DB.staff.push({ id: Date.now(), name, role, phone }); persistDB(); renderStaff(); document.getElementById('staff-name-input').value = ''; document.getElementById('staff-role-input').value = ''; document.getElementById('staff-phone-input').value = ''; }
+        let pendingStaffPhoto = '';
+        function compressImageDataUrl(file, maxSize = 240, quality = 0.78, cb) {
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = () => {
+                    const scale = Math.min(1, maxSize / Math.max(img.width || 1, img.height || 1));
+                    const w = Math.max(1, Math.round((img.width || maxSize) * scale));
+                    const h = Math.max(1, Math.round((img.height || maxSize) * scale));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w; canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    cb(canvas.toDataURL('image/jpeg', quality));
+                };
+                img.onerror = () => cb(ev.target.result || '');
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+        function previewStaffPhoto(e) {
+            const file = e.target && e.target.files && e.target.files[0];
+            const prev = document.getElementById('staff-photo-preview');
+            if (!file) { pendingStaffPhoto = ''; if (prev) { prev.src = ''; prev.classList.add('hidden'); } return; }
+            compressImageDataUrl(file, 240, 0.78, dataUrl => {
+                pendingStaffPhoto = dataUrl;
+                if (prev) { prev.src = dataUrl; prev.classList.remove('hidden'); }
+            });
+        }
+        function getStaffAvatar(s) {
+            if (s && s.photo) {
+                return `<img src="${s.photo}" alt="${s.name || ''}" class="w-14 h-14 rounded-full object-cover border-2 border-emerald-700 shrink-0">`;
+            }
+            const initial = (s && s.name ? s.name.trim().charAt(0) : 'শি') || 'শি';
+            return `<div class="w-14 h-14 rounded-full bg-emerald-900 text-amber-300 font-bold flex items-center justify-center text-lg shrink-0">${initial}</div>`;
+        }
+        function addStaff() {
+            const name = document.getElementById('staff-name-input').value.trim();
+            const role = document.getElementById('staff-role-input').value.trim();
+            const phone = document.getElementById('staff-phone-input').value.trim();
+            if (!name) { showToast('শিক্ষক/কর্মচারীর নাম দিন!', 'error'); return; }
+            DB.staff.push({ id: Date.now(), name, role, phone, photo: pendingStaffPhoto || '' });
+            persistDB();
+            renderStaff();
+            document.getElementById('staff-name-input').value = '';
+            document.getElementById('staff-role-input').value = '';
+            document.getElementById('staff-phone-input').value = '';
+            const fileEl = document.getElementById('staff-photo-input');
+            if (fileEl) fileEl.value = '';
+            const prev = document.getElementById('staff-photo-preview');
+            if (prev) { prev.src = ''; prev.classList.add('hidden'); }
+            pendingStaffPhoto = '';
+            showToast('শিক্ষক/কর্মচারীর তথ্য ও ছবি সংরক্ষিত হয়েছে!');
+        }
         function deleteStaff(id) { DB.staff = DB.staff.filter(s => s.id !== id); persistDB(); renderStaff(); }
-        function renderStaff() { document.getElementById('public-staff-list').innerHTML = DB.staff.map(s => `<div class="border rounded-xl p-4 bg-slate-50"><div class="font-bold text-emerald-950">${s.name}</div><div class="text-xs text-slate-600">${s.role}</div><div class="text-xs text-emerald-700 mt-1">📞 ${s.phone}</div></div>`).join(''); document.getElementById('admin-staff-list').innerHTML = DB.staff.map(s => `<div class="flex items-center justify-between border rounded-xl p-3 text-xs"><div><b>${s.name}</b> — ${s.role}</div><button type="button" onclick="deleteStaff(${s.id})" class="px-2 py-1 rounded bg-rose-100 text-rose-700 font-bold cursor-pointer">মুছুন</button></div>`).join(''); }
+        function renderStaff() {
+            const pubEl = document.getElementById('public-staff-list');
+            const admEl = document.getElementById('admin-staff-list');
+            if (pubEl) {
+                pubEl.innerHTML = DB.staff.map(s => `<div class="border rounded-xl p-4 bg-slate-50 flex items-center gap-3.5">${getStaffAvatar(s)}<div class="min-w-0"><div class="font-bold text-emerald-950 truncate">${s.name}</div><div class="text-xs text-slate-600">${s.role || ''}</div><div class="text-xs text-emerald-700 mt-1">📞 ${s.phone || ''}</div></div></div>`).join('');
+            }
+            if (admEl) {
+                admEl.innerHTML = DB.staff.map(s => `<div class="flex items-center justify-between gap-2 border rounded-xl p-3 text-xs"><div class="flex items-center gap-3 min-w-0">${getStaffAvatar(s).replace('w-14 h-14', 'w-10 h-10').replace('text-lg', 'text-sm')}<div class="truncate"><b>${s.name}</b> — ${s.role || ''}</div></div><button type="button" onclick="deleteStaff(${s.id})" class="px-2 py-1 rounded bg-rose-100 text-rose-700 font-bold cursor-pointer shrink-0">মুছুন</button></div>`).join('');
+            }
+        }
         function openSettings() { document.getElementById('set-school-name').value = DB.schoolName; document.getElementById('settings-modal').classList.remove('hidden'); }
         function closeSettings() { document.getElementById('settings-modal').classList.add('hidden'); }
-        function saveSettings() { const n = document.getElementById('set-school-name').value.trim(); const p = document.getElementById('set-pin').value.trim(); if (n) { DB.schoolName = n; document.getElementById('nav-school-name').textContent = n; document.getElementById('hero-school-name').textContent = n; } if (p) DB.pin = p; persistDB(); closeSettings(); showToast('সেটিংস সংরক্ষিত হয়েছে!'); }
+        function saveSettings() { const n = document.getElementById('set-school-name').value.trim(); if (n) { DB.schoolName = n; document.getElementById('nav-school-name').textContent = n; document.getElementById('hero-school-name').textContent = n; } persistDB(); closeSettings(); showToast('সেটিংস সংরক্ষিত হয়েছে!'); }
         renderNotices(); renderStaff(); renderClassSheet(); renderAdmissions();
 
         // Gallery (Admin PIN Protected)
@@ -1100,9 +1192,11 @@ function getSavedFirebaseConfig() {
                 updateCloudBadge('☁️ সংযুক্ত হচ্ছে...', 'local');
 
                 fbAuth.onAuthStateChanged(user => {
-                    isCloudLoggedIn = !!user;
-                    if (user) {
-                        isAdminLoggedIn = true;
+                    const nextLoggedIn = !!user;
+                    const changed = (isCloudLoggedIn !== nextLoggedIn) || (isAdminLoggedIn !== nextLoggedIn);
+                    isCloudLoggedIn = nextLoggedIn;
+                    isAdminLoggedIn = nextLoggedIn;
+                    if (changed) {
                         updateGalleryAuthUI();
                         renderGallery();
                     }
@@ -1119,7 +1213,7 @@ function getSavedFirebaseConfig() {
                             DB.gallery = DB.gallery || [];
                             DB.notices = DB.notices || [];
                             DB.staff = DB.staff || [];
-                            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); } catch (e) {}
+                            try { if (DB && 'pin' in DB) delete DB.pin; localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); } catch (e) {}
                             document.getElementById('nav-school-name').textContent = DB.schoolName || 'কদমতলী উচ্চ বিদ্যালয়';
                             document.getElementById('hero-school-name').textContent = DB.schoolName || 'কদমতলী উচ্চ বিদ্যালয়';
                             renderNotices(); renderStaff(); renderClassSheet(); renderAdmissions(); renderGallery();
@@ -1166,23 +1260,27 @@ function getSavedFirebaseConfig() {
                 });
         }
 
+        let _cloudSyncTimer = null;
         const _origPersistDB = persistDB;
         persistDB = function() {
             _origPersistDB();
             if (fbDb && isCloudLoggedIn) {
-                const payload = {
-                    schoolName: DB.schoolName,
-                    subjects: DB.subjects,
-                    students: DB.students,
-                    admissions: DB.admissions,
-                    gallery: (DB.gallery || []).slice(0, 20),
-                    notices: DB.notices,
-                    staff: DB.staff,
-                    updatedAt: new Date().toISOString()
-                };
-                fbDb.collection('portal').doc('kadamtali_v1').set(payload, { merge: true })
-                    .then(() => updateCloudBadge('🟢 লাইভ সিঙ্ক হয়েছে', 'live'))
-                    .catch(() => updateCloudBadge('⚠️ ক্লাউড সেভ ব্যর্থ', 'local'));
+                clearTimeout(_cloudSyncTimer);
+                _cloudSyncTimer = setTimeout(() => {
+                    const payload = {
+                        schoolName: DB.schoolName,
+                        subjects: DB.subjects,
+                        students: DB.students,
+                        admissions: DB.admissions,
+                        gallery: (DB.gallery || []).slice(0, 20),
+                        notices: DB.notices,
+                        staff: DB.staff,
+                        updatedAt: new Date().toISOString()
+                    };
+                    fbDb.collection('portal').doc('kadamtali_v1').set(payload, { merge: true })
+                        .then(() => updateCloudBadge('🟢 লাইভ সিঙ্ক হয়েছে', 'live'))
+                        .catch(() => updateCloudBadge('⚠️ ক্লাউড সেভ ব্যর্থ', 'local'));
+                }, 350);
             }
         };
 

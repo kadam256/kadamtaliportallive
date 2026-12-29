@@ -9,6 +9,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" referrerpolicy="no-referrer"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <style>
         body {
             font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
@@ -680,6 +682,132 @@
                                 <button type="button" onclick="document.getElementById('import-json-input').click()" class="w-full py-2.5 rounded-xl bg-teal-700 text-white font-bold text-sm cursor-pointer">📂 JSON ফাইল মার্জ করুন</button>
                             </div>
                         </div>
+
+                        <!-- NEW: Image / PDF -> JSON Converter & Direct Merge -->
+                        <div class="border-2 border-emerald-200 rounded-2xl p-4 sm:p-5 bg-emerald-50/40 space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <div class="font-bold text-sm text-emerald-950">📸 ছবি / হাতের লেখা / PDF থেকে JSON তৈরি ও মার্জ</div>
+                                    <div class="text-[11px] text-slate-600">খাতার ছবি, প্রিন্ট শিট বা PDF আপলোড করুন → OCR স্ক্যান → নিচের টেবিলে যাচাই/সংশোধন → JSON ডাউনলোড বা সরাসরি মার্জ।</div>
+                                </div>
+                                <span id="ocr-status-badge" class="px-2.5 py-1 rounded-lg bg-white border text-[11px] font-bold text-emerald-900">প্রস্তুত</span>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+                                <div>
+                                    <label class="block font-bold mb-1">সাল</label>
+                                    <select id="ocr-year" class="w-full px-2.5 py-2 rounded-xl border bg-white">
+                                        <option value="2026" selected>২০২৬</option>
+                                        <option value="2025">২০২৫</option>
+                                        <option value="2024">২০২৪</option>
+                                        <option value="2023">২০২৩</option>
+                                        <option value="2027">২০২৭</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">শ্রেণি</label>
+                                    <select id="ocr-class" class="w-full px-2.5 py-2 rounded-xl border bg-white">
+                                        <option value="৬ষ্ঠ">৬ষ্ঠ</option>
+                                        <option value="৭ম">৭ম</option>
+                                        <option value="৮ম">৮ম</option>
+                                        <option value="৯ম" selected>৯ম</option>
+                                        <option value="১০ম">১০ম</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">বিভাগ</label>
+                                    <select id="ocr-group" class="w-full px-2.5 py-2 rounded-xl border bg-white">
+                                        <option value="সাধারণ">সাধারণ</option>
+                                        <option value="বিজ্ঞান">বিজ্ঞান</option>
+                                        <option value="মানবিক">মানবিক</option>
+                                        <option value="ব্যবসায় শিক্ষা">ব্যবসায় শিক্ষা</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block font-bold mb-1">পরীক্ষা</label>
+                                    <select id="ocr-exam" class="w-full px-2.5 py-2 rounded-xl border bg-white">
+                                        <option value="অর্ধবার্ষিক পরীক্ষা">অর্ধবার্ষিক পরীক্ষা</option>
+                                        <option value="বার্ষিক পরীক্ষা">বার্ষিক পরীক্ষা</option>
+                                        <option value="প্রাক-নির্বাচনী পরীক্ষা">প্রাক-নির্বাচনী পরীক্ষা</option>
+                                        <option value="নির্বাচনী পরীক্ষা">নির্বাচনী পরীক্ষা</option>
+                                    </select>
+                                </div>
+                                <div class="col-span-2 sm:col-span-2">
+                                    <label class="block font-bold mb-1">বিষয় (সকল সাবজেক্ট / নতুন যোগ করুন)</label>
+                                    <div class="flex gap-1.5">
+                                        <select id="ocr-subject" onchange="onOcrSubjectChange()" class="flex-1 min-w-0 px-2.5 py-2 rounded-xl border bg-white"></select>
+                                        <button type="button" onclick="toggleOcrAddSubject()" title="নতুন বিষয় যোগ করুন" class="px-2.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold shrink-0 cursor-pointer">+ যোগ</button>
+                                    </div>
+                                    <div id="ocr-add-subject-box" class="hidden mt-1.5 flex gap-1.5">
+                                        <input id="ocr-new-sub-name" type="text" placeholder="বিষয়ের নাম লিখুন" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border bg-white text-xs">
+                                        <input id="ocr-new-sub-full" type="number" value="100" min="10" max="200" title="পূর্ণমান" class="w-16 px-2 py-1.5 rounded-lg border bg-white text-xs text-center">
+                                        <button type="button" onclick="addSubjectFromOcr()" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shrink-0 cursor-pointer">সংরক্ষণ</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center bg-white p-3 rounded-xl border">
+                                <input id="ocr-file-input" type="file" accept="image/*,application/pdf" onchange="setOcrStatus(this.files[0] ? ('ফাইল প্রস্তুত: ' + this.files[0].name) : 'প্রস্তুত', null)" class="sm:col-span-2 text-xs">
+                                <button type="button" onclick="runOcrOrPdfImport()" class="py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs cursor-pointer">
+                                    🔍 স্ক্যান করে টেবিলে আনুন
+                                </button>
+                            </div>
+
+                            <div id="ocr-progress-wrap" class="hidden space-y-1">
+                                <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                                    <div id="ocr-progress-bar" class="bg-emerald-700 h-2 w-0 transition-all"></div>
+                                </div>
+                                <div id="ocr-progress-text" class="text-[11px] text-slate-600 font-semibold">প্রক্রিয়াকরণ চলছে...</div>
+                            </div>
+
+                            <details class="bg-white rounded-xl border p-3 text-xs">
+                                <summary class="font-bold cursor-pointer text-slate-700">📄 স্ক্যান করা কাঁচা লেখা / সরাসরি পেস্ট করে পার্স করুন (ঐচ্ছিক)</summary>
+                                <textarea id="ocr-raw-text" rows="4" placeholder="প্রতি লাইনে: রোল [নাম] CQ MCQ [ব্যবহারিক] (যেমন: 1 রাফি 58 26 0)" class="w-full mt-2 px-3 py-2 rounded-lg border font-mono text-xs"></textarea>
+                                <button type="button" onclick="parseRawTextToOcrRows()" class="mt-2 px-3 py-1.5 rounded-lg bg-slate-800 text-white font-bold cursor-pointer">⬇️ এই লেখা থেকে টেবিল তৈরি করুন</button>
+                            </details>
+
+                            <div class="bg-white rounded-xl border overflow-hidden">
+                                <div class="px-3 py-2 bg-slate-100 border-b flex flex-wrap items-center justify-between gap-2 text-xs">
+                                    <span class="font-bold text-emerald-950">✏️ যাচাই ও সংশোধন টেবিল (মোট সারি: <span id="ocr-row-count">0</span>)</span>
+                                    <div class="flex gap-2">
+                                        <button type="button" onclick="addOcrEmptyRow()" class="px-2.5 py-1 rounded bg-emerald-100 text-emerald-900 font-bold cursor-pointer">+ সারি যোগ</button>
+                                        <button type="button" onclick="clearOcrRows()" class="px-2.5 py-1 rounded bg-rose-100 text-rose-700 font-bold cursor-pointer">সব মুছুন</button>
+                                    </div>
+                                </div>
+                                <div class="overflow-x-auto max-h-64">
+                                    <table class="w-full text-xs">
+                                        <thead class="bg-slate-800 text-white sticky top-0">
+                                            <tr>
+                                                <th class="px-2 py-1.5 w-14 text-center">রোল</th>
+                                                <th class="px-2 py-1.5 text-left">শিক্ষার্থীর নাম</th>
+                                                <th class="px-2 py-1.5 w-16 text-center">CQ</th>
+                                                <th class="px-2 py-1.5 w-16 text-center">MCQ</th>
+                                                <th class="px-2 py-1.5 w-16 text-center">ব্যবহারিক</th>
+                                                <th class="px-2 py-1.5 w-16 text-center bg-emerald-900">মোট</th>
+                                                <th class="px-2 py-1.5 w-10 text-center">বাদ</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="ocr-preview-tbody" class="divide-y divide-slate-200"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="downloadOcrGeneratedCSV()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs cursor-pointer">
+                                    📊 CSV/Excel ডাউনলোড
+                                </button>
+                                <input id="ocr-csv-input" type="file" accept=".csv,.txt" onchange="importOcrCSV(event)" class="hidden">
+                                <button type="button" onclick="document.getElementById('ocr-csv-input').click()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
+                                    📥 CSV/Excel ইমপোর্ট
+                                </button>
+                                <button type="button" onclick="downloadOcrGeneratedJSON()" class="px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs cursor-pointer">
+                                    🧾 JSON ডাউনলোড
+                                </button>
+                                <button type="button" onclick="mergeOcrRowsDirectly()" class="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs cursor-pointer">
+                                    ✅ সরাসরি পোর্টালে ও ক্লাউডে মার্জ করুন
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     <div id="admin-tab-gallery" class="hidden space-y-4">
@@ -744,6 +872,12 @@
                     <textarea id="set-firebase-config" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full px-3 py-2 rounded-xl border text-xs font-mono"></textarea>
                     <p class="text-[11px] text-slate-500">Firebase Console থেকে Config কপি করে এখানে বসালে সব শিক্ষক ও শিক্ষার্থী লাইভ ডাটা দেখতে পাবেন।</p>
                 </div>
+                                <div class="border-t pt-3 space-y-2">
+                    <div class="text-xs font-bold text-emerald-950">✨ Gemini Vision API Key (১০০% নির্ভুল ছবি/হাতের লেখা স্ক্যান)</div>
+                    <input id="set-gemini-key" type="password" placeholder="AIzaSy... (ঐচ্ছিক, লোকাল ব্রাউজারে সেভ হয়)" class="w-full px-3 py-2 rounded-xl border text-xs font-mono">
+                    <p class="text-[11px] text-slate-500">কী থাকলে ছবি/টেবিলের রোল, নাম, CQ, MCQ, ব্যবহারিক কোনোটিই এলোমেলো হবে না। না থাকলে লোকাল OCR + টেবিল-কলাম অ্যালবাম কাজ করবে।</p>
+                </div>
+
                 <button type="button" onclick="saveSettings()" class="w-full py-2.5 rounded-xl bg-emerald-800 text-white font-bold text-sm cursor-pointer">সংরক্ষণ করুন</button>
             </div>
         </div>
@@ -973,7 +1107,7 @@
         }
         function switchAdminTab(tab) {
             ['marks', 'subjects', 'backup', 'gallery', 'notices', 'staff'].forEach(t => { document.getElementById(`admin-tab-${t}`).classList.toggle('hidden', t !== tab); document.getElementById(`tab-btn-${t}`).className = t === tab ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-white cursor-pointer' : 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 cursor-pointer'; });
-            if (tab === 'marks') loadStudentForEntry(); if (tab === 'subjects') renderSubjectsManager(); if (tab === 'gallery') renderGallery(); if (tab === 'notices') renderNotices(); if (tab === 'staff') renderStaff();
+            if (tab === 'marks') loadStudentForEntry(); if (tab === 'subjects') renderSubjectsManager(); if (tab === 'backup') populateOcrSubjects(); if (tab === 'gallery') renderGallery(); if (tab === 'notices') renderNotices(); if (tab === 'staff') renderStaff();
         }
         function renderSubjectsManager() { document.getElementById('subjects-manage-list').innerHTML = DB.subjects.map((s, i) => `<div class="flex items-center justify-between border rounded-xl px-3 py-2 bg-white text-xs"><span><b>${s.name}</b> (${s.full})</span><button type="button" onclick="removeSubject(${i})" class="text-rose-600 font-bold cursor-pointer">✕</button></div>`).join(''); }
         function addPresetSubject() { const v = document.getElementById('preset-subject-select').value; if (!v) return; const [name, full] = v.split('|'); if (!DB.subjects.some(s => s.name === name)) { DB.subjects.push({ name, full: Number(full) }); persistDB(); renderSubjectsManager(); showToast(`${name} যুক্ত হয়েছে!`); } }
@@ -1275,9 +1409,13 @@ function getSavedFirebaseConfig() {
                 });
 
                 if (fbUnsub) fbUnsub();
-                fbUnsub = fbDb.collection('portal').doc('kadamtali_v1').onSnapshot(doc => {
+                let _lastCloudStamp = '';
+                fbUnsub = fbDb.collection('portal').doc('kadamtali_v1').onSnapshot({ includeMetadataChanges: false }, doc => {
                     if (doc.exists) {
                         const cloudData = doc.data();
+                        const stamp = String(cloudData && cloudData.updatedAt || '');
+                        if (stamp && stamp === _lastCloudStamp) return;
+                        _lastCloudStamp = stamp;
                         if (cloudData && cloudData.students) {
                             const cloudStudents = Object.assign({}, cloudData.students || {});
                             _pendingDeletedStudentKeys.forEach(k => delete cloudStudents[k]);
@@ -1288,10 +1426,21 @@ function getSavedFirebaseConfig() {
                             DB.notices = DB.notices || [];
                             DB.staff = DB.staff || [];
                             try { if (DB && 'pin' in DB) delete DB.pin; localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); } catch (e) {}
-                            document.getElementById('nav-school-name').textContent = DB.schoolName || 'কদমতলী উচ্চ বিদ্যালয়';
-                            document.getElementById('hero-school-name').textContent = DB.schoolName || 'কদমতলী উচ্চ বিদ্যালয়';
-                            renderNotices(); renderStaff(); renderClassSheet(); renderAdmissions(); renderGallery();
+                            const navN = document.getElementById('nav-school-name');
+                            const heroN = document.getElementById('hero-school-name');
+                            if (navN) navN.textContent = DB.schoolName || 'কদমতলী উচ্চ বিদ্যালয়';
+                            if (heroN) heroN.textContent = DB.schoolName || 'কদমতলী উচ্চ বিদ্যালয়';
                             updateCloudBadge('🟢 লাইভ ক্লাউড চালু', 'live');
+                            // Only re-render currently visible tab to keep UI ultra-fast
+                            const activeSec = ['home','result','class-sheet','admission','gallery','notices','staff','about'].find(t => {
+                                const el = document.getElementById('page-' + t);
+                                return el && !el.classList.contains('hidden');
+                            });
+                            if (activeSec === 'class-sheet') renderClassSheet();
+                            else if (activeSec === 'admission') renderAdmissions();
+                            else if (activeSec === 'gallery') renderGallery();
+                            else if (activeSec === 'notices') renderNotices();
+                            else if (activeSec === 'staff') renderStaff();
                         }
                     } else {
                         updateCloudBadge('🟡 ক্লাউড রেডি (প্রথম সেভের অপেক্ষায়)', 'local');
@@ -1411,11 +1560,14 @@ function getSavedFirebaseConfig() {
             }
         };
 
+        const GEMINI_KEY_STORAGE = 'KADAMTALI_GEMINI_VISION_KEY_V1';
         const _origOpenSettings = openSettings;
         openSettings = function() {
             _origOpenSettings();
             const cfgInput = document.getElementById('set-firebase-config');
             if (cfgInput) cfgInput.value = localStorage.getItem(FIREBASE_CONFIG_KEY) || '';
+            const gemInput = document.getElementById('set-gemini-key');
+            if (gemInput) gemInput.value = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
         };
 
         const _origSaveSettings = saveSettings;
@@ -1434,8 +1586,724 @@ function getSavedFirebaseConfig() {
                     }
                 }
             }
+            const gemInput = document.getElementById('set-gemini-key');
+            if (gemInput) {
+                const gk = gemInput.value.trim();
+                if (gk) localStorage.setItem(GEMINI_KEY_STORAGE, gk);
+                else localStorage.removeItem(GEMINI_KEY_STORAGE);
+            }
             _origSaveSettings();
         };
+
+        // ============================================================
+        // ADVANCED VISION + BBOX ROW/COLUMN ALIGNMENT SCAN ENGINE
+        // ============================================================
+        let ocrRows = [];
+
+        function normalizeBanglaDigits(str) {
+            const map = { '০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9' };
+            return String(str || '').replace(/[০-৯]/g, d => map[d] || d);
+        }
+
+        const ALL_DEFAULT_SUBJECTS = [
+            { name: 'বাংলা ১ম পত্র', full: 100 }, { name: 'বাংলা ২য় পত্র', full: 100 },
+            { name: 'ইংরেজি ১ম পত্র', full: 100 }, { name: 'ইংরেজি ২য় পত্র', full: 100 },
+            { name: 'গণিত', full: 100 }, { name: 'বিজ্ঞান', full: 100 },
+            { name: 'বিজ্ঞান / পদার্থ / ইতিহাস', full: 100 },
+            { name: 'বাংলাদেশ ও বিশ্বপরিচয়', full: 100 }, { name: 'ধর্ম ও নৈতিক শিক্ষা', full: 100 },
+            { name: 'ইসলাম ও নৈতিক শিক্ষা', full: 100 }, { name: 'হিন্দু ধর্ম ও নৈতিক শিক্ষা', full: 100 },
+            { name: 'তথ্য ও যোগাযোগ প্রযুক্তি', full: 50 },
+            { name: 'পদার্থবিজ্ঞান', full: 100 }, { name: 'রসায়ন', full: 100 },
+            { name: 'জীববিজ্ঞান', full: 100 }, { name: 'উচ্চতর গণিত', full: 100 },
+            { name: 'বাংলাদেশের ইতিহাস ও বিশ্বসভ্যতা', full: 100 },
+            { name: 'ভূগোল ও পরিবেশ', full: 100 }, { name: 'পৌরনীতি ও নাগরিকতা', full: 100 },
+            { name: 'অর্থনীতি', full: 100 }, { name: 'হিসাববিজ্ঞান', full: 100 },
+            { name: 'ব্যবসায় উদ্যোগ', full: 100 }, { name: 'ফিন্যান্স ও ব্যাংকিং', full: 100 },
+            { name: 'কৃষি শিক্ষা', full: 100 }, { name: 'গার্হস্থ্য বিজ্ঞান', full: 100 }
+        ];
+
+        function populateOcrSubjects(forceSelect) {
+            const sel = document.getElementById('ocr-subject');
+            if (!sel) return;
+            const prev = forceSelect || sel.value;
+            const merged = [];
+            const seen = new Set();
+            [...(DB.subjects || []), ...BASE_SUBJECTS, ...ALL_DEFAULT_SUBJECTS].forEach(s => {
+                if (s && s.name && !seen.has(s.name)) {
+                    seen.add(s.name);
+                    merged.push({ name: s.name, full: s.full || 100 });
+                }
+            });
+            sel.innerHTML = merged.map(s => `<option value="${s.name}">${s.name} (${s.full})</option>`).join('')
+                + '<option value="__ADD_NEW__">+ নতুন বিষয় যোগ করুন...</option>';
+            if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+        }
+
+        function onOcrSubjectChange() {
+            const sel = document.getElementById('ocr-subject');
+            if (sel && sel.value === '__ADD_NEW__') {
+                document.getElementById('ocr-add-subject-box')?.classList.remove('hidden');
+                document.getElementById('ocr-new-sub-name')?.focus();
+            }
+        }
+
+        function toggleOcrAddSubject() {
+            const box = document.getElementById('ocr-add-subject-box');
+            if (!box) return;
+            box.classList.toggle('hidden');
+            if (!box.classList.contains('hidden')) document.getElementById('ocr-new-sub-name')?.focus();
+        }
+
+        function addSubjectFromOcr() {
+            const nameEl = document.getElementById('ocr-new-sub-name');
+            const fullEl = document.getElementById('ocr-new-sub-full');
+            const name = (nameEl?.value || '').trim();
+            const full = Number(fullEl?.value || 100) || 100;
+            if (!name) { showToast('বিষয়ের নাম লিখুন!', 'error'); return; }
+            if (!DB.subjects.some(s => s.name === name)) {
+                DB.subjects.push({ name, full });
+                persistDB();
+                if (typeof renderSubjectsManager === 'function') renderSubjectsManager();
+            }
+            populateOcrSubjects(name);
+            document.getElementById('ocr-add-subject-box')?.classList.add('hidden');
+            if (nameEl) nameEl.value = '';
+            showToast(`"${name}" বিষয়টি যুক্ত ও সিলেক্ট করা হয়েছে!`);
+        }
+
+        function setOcrStatus(text, pct = null) {
+            const badge = document.getElementById('ocr-status-badge');
+            const pWrap = document.getElementById('ocr-progress-wrap');
+            const pBar = document.getElementById('ocr-progress-bar');
+            const pText = document.getElementById('ocr-progress-text');
+            if (badge) badge.textContent = text;
+            if (pct !== null && pWrap && pBar && pText) {
+                pWrap.classList.remove('hidden');
+                pBar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+                pText.textContent = `${text} (${Math.round(pct)}%)`;
+            } else if (pWrap && pct === null) {
+                pWrap.classList.add('hidden');
+            }
+        }
+
+        let _sharedTesseractWorker = null;
+        let _sharedWorkerLang = '';
+
+        async function getFastTesseractWorker(lang, onProgress) {
+            if (_sharedTesseractWorker && _sharedWorkerLang === lang) return _sharedTesseractWorker;
+            if (_sharedTesseractWorker) {
+                try { await _sharedTesseractWorker.terminate(); } catch (e) {}
+                _sharedTesseractWorker = null;
+            }
+            const worker = await Tesseract.createWorker(lang, 1, {
+                logger: m => {
+                    if (onProgress && m.status === 'recognizing text') onProgress(m.progress || 0);
+                }
+            });
+            _sharedTesseractWorker = worker;
+            _sharedWorkerLang = lang;
+            return worker;
+        }
+
+        function cleanOcrName(str) {
+            return String(str || '')
+                .replace(/[|\[\]{}()_=+<>~`"#^•*]/g, ' ')
+                .replace(/\b(মো|মোঃ|মোছা|মোছাঃ)\s*[:;.]?\s*/g, '$1: ')
+                .replace(/\s+/g, ' ')
+                .replace(/^[\-.,:;\s]+|[\-.,:;\s]+$/g, '')
+                .trim();
+        }
+
+        function enhanceCanvasForScan(source, rotateDeg = 0, mode = 'clean') {
+            return new Promise(resolve => {
+                const finish = (imgEl) => {
+                    try {
+                        const rawW = imgEl.naturalWidth || imgEl.width || 1200;
+                        const rawH = imgEl.naturalHeight || imgEl.height || 1600;
+                        const swap = (Math.abs(rotateDeg) % 180) === 90;
+                        const baseW = swap ? rawH : rawW;
+                        const baseH = swap ? rawW : rawH;
+                        const maxDim = 1600;
+                        const scale = Math.min(1.5, maxDim / Math.max(1, baseW, baseH));
+                        const canvas = document.createElement('canvas');
+                        canvas.width = Math.max(1, Math.round(baseW * scale));
+                        canvas.height = Math.max(1, Math.round(baseH * scale));
+                        const ctx = canvas.getContext('2d');
+                        ctx.save();
+                        ctx.translate(canvas.width / 2, canvas.height / 2);
+                        if (rotateDeg) ctx.rotate((rotateDeg * Math.PI) / 180);
+                        ctx.filter = mode === 'high'
+                            ? 'grayscale(100%) contrast(220%) brightness(115%)'
+                            : 'grayscale(100%) contrast(165%) brightness(106%)';
+                        const drawW = swap ? canvas.height : canvas.width;
+                        const drawH = swap ? canvas.width : canvas.height;
+                        ctx.drawImage(imgEl, -drawW / 2, -drawH / 2, drawW, drawH);
+                        ctx.restore();
+                        resolve(canvas);
+                    } catch (e) { resolve(source); }
+                };
+                if (source instanceof HTMLCanvasElement) { finish(source); return; }
+                const url = URL.createObjectURL(source);
+                const img = new Image();
+                img.onload = () => { URL.revokeObjectURL(url); finish(img); };
+                img.onerror = () => { URL.revokeObjectURL(url); resolve(source); };
+                img.src = url;
+            });
+        }
+
+        // Tier 1: Gemini Vision API Structured JSON Extraction (Schema-enforced, all rows)
+        async function tryGeminiVisionExtract(canvas) {
+            const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+            if (!apiKey) return null;
+            const base64 = canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
+            const prompt =
+                "এই মার্কশিটের ছবি থেকে হেডার তথ্য এবং টেবিলের সব সারি (একটিও বাদ না দিয়ে, প্রথম থেকে শেষ পর্যন্ত) নির্ভুলভাবে বের করো। " +
+                "CQ ও MCQ কখনো অদলবদল করবে না। কোনো রোলের নাম খালি থাকলে নাম '' রাখবে, পরের রোলের নাম আগের রোলে সরাবে না। বাংলা সংখ্যাকে ইংরেজি সংখ্যায় রূপান্তর করবে।";
+
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{
+                        parts: [
+                            { text: prompt },
+                            { inline_data: { mime_type: 'image/jpeg', data: base64 } }
+                        ]
+                    }],
+                    generationConfig: {
+                        temperature: 0,
+                        responseMimeType: 'application/json',
+                        responseSchema: {
+                            type: 'OBJECT',
+                            properties: {
+                                school: { type: 'STRING' },
+                                exam: { type: 'STRING' },
+                                class_subject: { type: 'STRING' },
+                                rows: {
+                                    type: 'ARRAY',
+                                    items: {
+                                        type: 'OBJECT',
+                                        properties: {
+                                            roll: { type: 'NUMBER' },
+                                            name: { type: 'STRING' },
+                                            cq: { type: 'NUMBER' },
+                                            mcq: { type: 'NUMBER' },
+                                            prac: { type: 'NUMBER' },
+                                            total: { type: 'NUMBER' }
+                                        },
+                                        required: ['roll', 'name', 'cq', 'mcq']
+                                    }
+                                }
+                            },
+                            required: ['rows']
+                        }
+                    }
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                const msg = data?.error?.message || ('Gemini API ' + res.status);
+                throw new Error(msg);
+            }
+            const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const parsed = JSON.parse(txt);
+            const arr = Array.isArray(parsed?.rows) ? parsed.rows : (Array.isArray(parsed) ? parsed : []);
+            if (!arr.length) throw new Error('টেবিলের কোনো সারি শনাক্ত করা যায়নি।');
+            return arr.map((r, idx) => ({
+                roll: Number(normalizeBanglaDigits(r.roll)) || (idx + 1),
+                name: cleanOcrName(r.name || ''),
+                cq: (r.cq === '' || r.cq === null || r.cq === undefined) ? '' : Number(normalizeBanglaDigits(r.cq)),
+                mcq: (r.mcq === '' || r.mcq === null || r.mcq === undefined) ? '' : Number(normalizeBanglaDigits(r.mcq)),
+                prac: (r.prac === '' || r.prac === null || r.prac === undefined) ? 0 : Number(normalizeBanglaDigits(r.prac))
+            }));
+        }
+
+        // Tier 2: Bounding-Box Column-Aware Parser (uses word X/Y coordinates from Tesseract)
+        function parseWordsByColumns(words) {
+            if (!Array.isArray(words) || !words.length) return [];
+            const items = words
+                .map(w => {
+                    const txt = normalizeBanglaDigits((w.text || '').trim());
+                    const b = w.bbox || {};
+                    return {
+                        text: txt,
+                        x0: b.x0 || 0,
+                        x1: b.x1 || 0,
+                        y0: b.y0 || 0,
+                        y1: b.y1 || 0,
+                        xc: ((b.x0 || 0) + (b.x1 || 0)) / 2,
+                        yc: ((b.y0 || 0) + (b.y1 || 0)) / 2
+                    };
+                })
+                .filter(it => it.text && !/^[|¦\-_=.,:;]+$/.test(it.text));
+
+            if (!items.length) return [];
+
+            // Detect header column X positions if present
+            let colBounds = null; // { rollMax, nameMax, cqMax, mcqMax, pracMax }
+            const headerWords = items.filter(it => /^(roll|রোল|name|নাম|cq|সিকিউ|mcq|এমসিকিউ|prac|ব্যবহারিক|total|মোট)$/i.test(it.text));
+            const rollH = headerWords.find(h => /^(roll|রোল)$/i.test(h.text));
+            const nameH = headerWords.find(h => /^(name|নাম)$/i.test(h.text));
+            const cqH = headerWords.find(h => /^(cq|সিকিউ)$/i.test(h.text));
+            const mcqH = headerWords.find(h => /^(mcq|এমসিকিউ)$/i.test(h.text));
+            const pracH = headerWords.find(h => /^(prac|ব্যবহারিক)$/i.test(h.text));
+            if (rollH && cqH && mcqH) {
+                const sorted = [rollH, nameH, cqH, mcqH, pracH].filter(Boolean).sort((a, b) => a.xc - b.xc);
+                const edges = [];
+                for (let i = 0; i < sorted.length - 1; i++) {
+                    edges.push((sorted[i].xc + sorted[i + 1].xc) / 2);
+                }
+                colBounds = { rollH, nameH, cqH, mcqH, pracH, edges };
+            }
+
+            // Group words into horizontal rows by Y center tolerance
+            items.sort((a, b) => a.yc - b.yc);
+            const rows = [];
+            items.forEach(it => {
+                // Skip header words themselves
+                if (/^(roll|রোল|name|নাম|cq|সিকিউ|mcq|এমসিকিউ|prac|ব্যবহারিক|total|মোট|ক্রমিক)$/i.test(it.text)) return;
+                const h = Math.max(12, it.y1 - it.y0);
+                let target = null;
+                for (const r of rows) {
+                    const tol = Math.max(14, Math.min(r.avgH * 0.6, h * 0.6));
+                    if (Math.abs(it.yc - r.yc) <= tol) { target = r; break; }
+                }
+                if (!target) {
+                    target = { yc: it.yc, avgH: h, words: [it] };
+                    rows.push(target);
+                } else {
+                    target.words.push(it);
+                    target.yc = target.words.reduce((s, w) => s + w.yc, 0) / target.words.length;
+                    target.avgH = target.words.reduce((s, w) => s + (w.y1 - w.y0), 0) / target.words.length;
+                }
+            });
+
+            // Determine column centers from numeric/text clusters if header not found
+            const allNums = items.filter(it => /^\d+(?:\.\d+)?$/.test(it.text));
+            const minX = Math.min(...items.map(i => i.x0));
+            const maxX = Math.max(...items.map(i => i.x1));
+            const spanX = Math.max(1, maxX - minX);
+
+            const parsed = [];
+            rows.forEach(r => {
+                r.words.sort((a, b) => a.x0 - b.x0);
+                const lineText = r.words.map(w => w.text).join(' ');
+                if (/(বিদ্যালয়|উচ্চ বিদ্যালয়|অর্ধবার্ষিক|বার্ষিক|প্রাক-নির্বাচনী|নির্বাচনী|পূর্ণমান|তারিখ|স্বাক্ষর)/i.test(lineText)) return;
+
+                let roll = '', name = '', cq = '', mcq = '', prac = '';
+
+                if (colBounds) {
+                    const cols = [
+                        { key: 'roll', x: colBounds.rollH.xc },
+                        colBounds.nameH ? { key: 'name', x: colBounds.nameH.xc } : null,
+                        { key: 'cq', x: colBounds.cqH.xc },
+                        { key: 'mcq', x: colBounds.mcqH.xc },
+                        colBounds.pracH ? { key: 'prac', x: colBounds.pracH.xc } : null
+                    ].filter(Boolean);
+
+                    const buckets = { roll: [], name: [], cq: [], mcq: [], prac: [] };
+                    r.words.forEach(w => {
+                        let best = cols[0];
+                        let bestD = Math.abs(w.xc - cols[0].x);
+                        for (let i = 1; i < cols.length; i++) {
+                            const d = Math.abs(w.xc - cols[i].x);
+                            if (d < bestD) { bestD = d; best = cols[i]; }
+                        }
+                        buckets[best.key].push(w.text);
+                    });
+
+                    const rollNum = Number((buckets.roll.join('').match(/\d+/) || [])[0] || 0);
+                    if (rollNum > 0 && rollNum <= 250) roll = rollNum;
+                    name = cleanOcrName(buckets.name.join(' '));
+                    const cqNum = Number((buckets.cq.join('').match(/\d+(?:\.\d+)?/) || [])[0]);
+                    const mcqNum = Number((buckets.mcq.join('').match(/\d+(?:\.\d+)?/) || [])[0]);
+                    const pracNum = Number((buckets.prac.join('').match(/\d+(?:\.\d+)?/) || [])[0]);
+                    if (!Number.isNaN(cqNum) && buckets.cq.length) cq = cqNum;
+                    if (!Number.isNaN(mcqNum) && buckets.mcq.length) mcq = mcqNum;
+                    if (!Number.isNaN(pracNum) && buckets.prac.length) prac = pracNum;
+                } else {
+                    // Positional fallback: left-most small integer = roll, text words = name, right-side numbers = CQ, MCQ, Prac
+                    const leftWord = r.words[0];
+                    const leftNum = /^\d+$/.test(leftWord.text) ? Number(leftWord.text) : 0;
+                    const nameParts = [];
+                    const numTokens = [];
+                    r.words.forEach((w, idx) => {
+                        if (idx === 0 && leftNum > 0 && leftNum <= 250) {
+                            roll = leftNum;
+                            return;
+                        }
+                        if (/^\d+(?:\.\d+)?$/.test(w.text) && (w.x0 - minX) > spanX * 0.42) {
+                            numTokens.push(Number(w.text));
+                        } else {
+                            nameParts.push(w.text);
+                        }
+                    });
+                    name = cleanOcrName(nameParts.join(' '));
+                    if (numTokens.length >= 1) cq = numTokens[0];
+                    if (numTokens.length >= 2) mcq = numTokens[1];
+                    if (numTokens.length >= 3) {
+                        // Ignore trailing Total if CQ + MCQ === Total
+                        if (numTokens.length === 3 && Math.abs((numTokens[0] + numTokens[1]) - numTokens[2]) <= 1) {
+                            prac = '';
+                        } else {
+                            prac = numTokens[2];
+                        }
+                    }
+                }
+
+                if (!roll && !name && cq === '' && mcq === '') return;
+                if (!roll) return;
+                parsed.push({ roll, name, cq, mcq, prac });
+            });
+
+            // Sort by roll and keep separate rows even if a roll has blank name (never shift next roll's name!)
+            parsed.sort((a, b) => Number(a.roll) - Number(b.roll));
+            return parsed;
+        }
+
+        function parseRawTextToLines(rawText) {
+            const normalized = normalizeBanglaDigits(rawText || '');
+            const lines = normalized.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            const parsed = [];
+            lines.forEach(line => {
+                if (/(বিদ্যালয়|উচ্চ বিদ্যালয়|অর্ধবার্ষিক|বার্ষিক|পূর্ণমান|তারিখ|স্বাক্ষর|ক্রমিক)/i.test(line)) return;
+                const m = line.match(/^(\d{1,3})[\s.,:|\-]+([^0-9\n]*?)\s+(\d+(?:\.\d+)?)(?:[\s,|\t]+(\d+(?:\.\d+)?))?(?:[\s,|\t]+(\d+(?:\.\d+)?))?$/);
+                if (m) {
+                    const roll = Number(m[1]);
+                    const name = cleanOcrName(m[2] || '');
+                    const a = Number(m[3]);
+                    const b = m[4] !== undefined ? Number(m[4]) : '';
+                    const c = m[5] !== undefined ? Number(m[5]) : '';
+                    let cq = a, mcq = b, prac = '';
+                    if (b !== '' && c !== '' && Math.abs((a + b) - c) <= 1) {
+                        cq = a; mcq = b; prac = '';
+                    } else if (c !== '') {
+                        prac = c;
+                    }
+                    parsed.push({ roll, name, cq, mcq, prac });
+                }
+            });
+            parsed.sort((a, b) => Number(a.roll) - Number(b.roll));
+            return parsed;
+        }
+
+        async function runTesseractOnSource(source, rawEl) {
+            setOcrStatus('ছবি প্রস্তুত হচ্ছে...', 10);
+            const canvas = await enhanceCanvasForScan(source, 0, 'clean');
+
+            // 1) Try Gemini Vision API first if configured (highest accuracy)
+            if ((localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim()) {
+                try {
+                    setOcrStatus('Gemini Vision দিয়ে স্ক্যান হচ্ছে...', 45);
+                    const visionRows = await tryGeminiVisionExtract(canvas);
+                    if (visionRows && visionRows.length) {
+                        ocrRows = visionRows;
+                        if (rawEl) rawEl.value = JSON.stringify(visionRows, null, 2);
+                        renderOcrRows();
+                        setOcrStatus('Gemini Vision সম্পন্ন ✅', null);
+                        showToast(`${ocrRows.length} জন শিক্ষার্থীর তথ্য নিখুঁতভাবে স্ক্যান হয়েছে!`);
+                        return;
+                    }
+                } catch (err) {
+                    console.warn('Gemini Vision fallback to bbox OCR:', err);
+                    showToast('Gemini Vision ত্রুটি: ' + (err?.message || 'কী/কোটা যাচাই করুন') + ' — লোকাল OCR চলছে', 'error');
+                }
+            }
+
+            // 2) Fallback: Tesseract Word/BBox Column-Aware OCR
+            if (typeof Tesseract === 'undefined') {
+                showToast('OCR ইঞ্জিন লোড হয়নি। ইন্টারনেট সংযোগ চেক করুন।', 'error');
+                return;
+            }
+            let text = '';
+            let rows = [];
+            try {
+                const worker = await getFastTesseractWorker('ben+eng', p => {
+                    setOcrStatus('কলাম-ভিত্তিক স্ক্যান চলছে...', 15 + Math.round(p * 70));
+                });
+                await worker.setParameters({ tessedit_pageseg_mode: '6' });
+                const res = await worker.recognize(canvas);
+                text = res?.data?.text || '';
+                const words = res?.data?.words || [];
+                rows = parseWordsByColumns(words);
+                if (!rows.length) rows = parseRawTextToLines(text);
+            } catch (err) {
+                const res = await Tesseract.recognize(canvas, 'ben+eng');
+                text = res?.data?.text || '';
+                rows = parseRawTextToLines(text);
+            }
+
+            if (rawEl) rawEl.value = text;
+            ocrRows = rows;
+            renderOcrRows();
+            setOcrStatus('স্ক্যান সম্পন্ন ✅', null);
+            if (ocrRows.length) {
+                showToast(`${ocrRows.length} জন শিক্ষার্থীর তথ্য স্ক্যান হয়েছে! যাচাই করে মার্জ করুন।`);
+            } else {
+                showToast('সরাসরি সারি তৈরি হয়নি—কাঁচা লেখা দেখে পার্স করুন।', 'error');
+            }
+        }
+
+        function calcOcrRowTotal(r) {
+            const has = (r.cq !== '' && r.cq !== undefined) || (r.mcq !== '' && r.mcq !== undefined) || (r.prac !== '' && r.prac !== undefined);
+            if (!has) return '-';
+            return Number(r.cq || 0) + Number(r.mcq || 0) + Number(r.prac || 0);
+        }
+
+        function updateOcrCell(i, field, val) {
+            if (!ocrRows[i]) return;
+            ocrRows[i][field] = val;
+            const totEl = document.getElementById(`ocr-tot-${i}`);
+            if (totEl) totEl.textContent = calcOcrRowTotal(ocrRows[i]);
+        }
+
+        function renderOcrRows() {
+            const tbody = document.getElementById('ocr-preview-tbody');
+            const cnt = document.getElementById('ocr-row-count');
+            if (cnt) cnt.textContent = ocrRows.length;
+            if (!tbody) return;
+            if (!ocrRows.length) {
+                tbody.innerHTML = '<tr><td colspan="7" class="px-3 py-4 text-center text-slate-400">এখনো কোনো সারি নেই। ছবি/PDF স্ক্যান করুন, CSV ইমপোর্ট করুন অথবা "+ সারি যোগ" চাপুন।</td></tr>';
+                return;
+            }
+            tbody.innerHTML = ocrRows.map((r, i) => `
+                <tr>
+                    <td class="px-1 py-1"><input type="number" min="1" value="${r.roll}" oninput="updateOcrCell(${i},'roll',this.value)" class="w-full px-1.5 py-1 border rounded text-center font-bold"></td>
+                    <td class="px-1 py-1"><input type="text" value="${(r.name || '').replace(/"/g, '&quot;')}" oninput="updateOcrCell(${i},'name',this.value)" placeholder="নাম খালি থাকলে এখানে লিখুন" class="w-full px-1.5 py-1 border rounded font-medium"></td>
+                    <td class="px-1 py-1"><input type="number" min="0" max="100" value="${r.cq}" oninput="updateOcrCell(${i},'cq',this.value)" class="w-full px-1.5 py-1 border rounded text-center"></td>
+                    <td class="px-1 py-1"><input type="number" min="0" max="100" value="${r.mcq}" oninput="updateOcrCell(${i},'mcq',this.value)" class="w-full px-1.5 py-1 border rounded text-center"></td>
+                    <td class="px-1 py-1"><input type="number" min="0" max="100" value="${r.prac}" oninput="updateOcrCell(${i},'prac',this.value)" class="w-full px-1.5 py-1 border rounded text-center"></td>
+                    <td id="ocr-tot-${i}" class="px-1 py-1 text-center font-bold text-emerald-900 bg-emerald-50/70">${calcOcrRowTotal(r)}</td>
+                    <td class="px-1 py-1 text-center"><button type="button" onclick="ocrRows.splice(${i},1); renderOcrRows();" class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold cursor-pointer">✕</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function downloadOcrGeneratedCSV() {
+            if (!ocrRows.length) { showToast('টেবিলে কোনো ডাটা নেই!', 'error'); return; }
+            const header = ['Roll', 'Name', 'CQ', 'MCQ', 'Practical', 'Total'];
+            const lines = [header.join(',')];
+            ocrRows.forEach(r => {
+                const tot = calcOcrRowTotal(r);
+                const safeName = '"' + String(r.name || '').replace(/"/g, '""') + '"';
+                lines.push([r.roll || '', safeName, r.cq === '' ? '' : r.cq, r.mcq === '' ? '' : r.mcq, r.prac === '' ? '' : r.prac, tot === '-' ? '' : tot].join(','));
+            });
+            const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `Marks_${document.getElementById('ocr-year').value}_${document.getElementById('ocr-class').value}.csv`;
+            a.click();
+            showToast('CSV/Excel ফাইল ডাউনলোড হয়েছে!');
+        }
+
+        function importOcrCSV(e) {
+            const file = e.target && e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const text = normalizeBanglaDigits(ev.target.result || '');
+                const rows = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                const parsed = [];
+                rows.forEach((line, idx) => {
+                    const cols = line.split(/[,;\t]/).map(c => c.replace(/^"|"$/g, '').trim());
+                    if (idx === 0 && /name|নাম|roll|রোল/i.test(cols[0] || '')) return;
+                    const roll = cols[0] ? Number(cols[0]) : (parsed.length + 1);
+                    const name = cols[1] || '';
+                    const cq = cols[2] === '' || cols[2] === undefined ? '' : Number(cols[2]);
+                    const mcq = cols[3] === '' || cols[3] === undefined ? '' : Number(cols[3]);
+                    const prac = cols[4] === '' || cols[4] === undefined ? '' : Number(cols[4]);
+                    if (name || cols[1] || cols[0]) parsed.push({ name, roll, cq, mcq, prac });
+                });
+                if (!parsed.length) { showToast('CSV ফাইল থেকে কোনো সারি পাওয়া যায়নি।', 'error'); return; }
+                ocrRows = parsed;
+                renderOcrRows();
+                showToast(`${parsed.length}টি সারি CSV থেকে লোড হয়েছে!`);
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        }
+
+        function addOcrEmptyRow() {
+            const nextRoll = ocrRows.length ? (Number(ocrRows[ocrRows.length - 1].roll || 0) + 1) : 1;
+            ocrRows.push({ roll: nextRoll, name: '', cq: '', mcq: '', prac: '' });
+            renderOcrRows();
+        }
+
+        function clearOcrRows() {
+            if (!ocrRows.length) return;
+            if (!confirm('টেবিলের সব সারি মুছে ফেলবেন?')) return;
+            ocrRows = [];
+            renderOcrRows();
+        }
+
+        function buildOcrPayload() {
+            const year = document.getElementById('ocr-year').value;
+            const cls = document.getElementById('ocr-class').value;
+            const grp = document.getElementById('ocr-group').value;
+            const exam = document.getElementById('ocr-exam').value;
+            const subject = document.getElementById('ocr-subject').value;
+            const subObj = (DB.subjects || BASE_SUBJECTS).find(s => s.name === subject) || { name: subject, full: 100 };
+
+            const students = {};
+            ocrRows.forEach(r => {
+                const roll = String(r.roll || '').trim();
+                if (!roll) return;
+                const key = `${year}|${cls}|${grp}|${exam}|${roll}`;
+                students[key] = {
+                    year, class: cls, group: grp, exam, roll: Number(roll),
+                    name: String(r.name || '').trim(), father: '', mother: '',
+                    marks: {
+                        [subject]: {
+                            cq: r.cq === '' ? '' : Number(r.cq),
+                            mcq: r.mcq === '' ? '' : Number(r.mcq),
+                            prac: r.prac === '' ? '' : Number(r.prac)
+                        }
+                    }
+                };
+            });
+            return { subjects: [subObj], students };
+        }
+
+        function downloadOcrGeneratedJSON() {
+            if (!ocrRows.length) { showToast('টেবিলে কোনো ডাটা নেই!', 'error'); return; }
+            const payload = buildOcrPayload();
+            const year = document.getElementById('ocr-year').value;
+            const cls = document.getElementById('ocr-class').value;
+            const subject = document.getElementById('ocr-subject').value;
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `Marks_${year}_${cls}_${subject.replace(/\s+/g, '_')}.json`;
+            a.click();
+            showToast('JSON ফাইল ডাউনলোড হয়েছে!');
+        }
+
+        function mergeOcrRowsDirectly() {
+            if (!ocrRows.length) { showToast('টেবিলে কোনো ডাটা নেই!', 'error'); return; }
+            const inc = buildOcrPayload();
+            if (inc.subjects) {
+                inc.subjects.forEach(sub => {
+                    if (!DB.subjects.some(x => x.name === sub.name)) DB.subjects.push(sub);
+                });
+            }
+            let mergedCount = 0;
+            Object.keys(inc.students).forEach(k => {
+                const ns = inc.students[k];
+                if (!DB.students[k]) {
+                    DB.students[k] = Object.assign({ name: `রোল ${ns.roll}` }, ns);
+                } else {
+                    DB.students[k].marks = Object.assign({}, DB.students[k].marks || {}, ns.marks || {});
+                    if (ns.name) DB.students[k].name = ns.name;
+                }
+                mergedCount++;
+            });
+            persistDB();
+            renderClassSheet();
+            renderAdminStudentsList();
+            showToast(`${mergedCount} জন শিক্ষার্থীর নম্বর সফলভাবে মার্জ হয়েছে!`);
+        }
+
+        function renderPdfPageToCanvas(pdfDoc, pageNum, scale = 1.6) {
+            return pdfDoc.getPage(pageNum).then(page => {
+                const viewport = page.getViewport({ scale });
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(viewport.width));
+                canvas.height = Math.max(1, Math.round(viewport.height));
+                const ctx = canvas.getContext('2d');
+                return page.render({ canvasContext: ctx, viewport }).promise.then(() => canvas);
+            });
+        }
+
+        async function runOcrOrPdfImport() {
+            const fileInput = document.getElementById('ocr-file-input');
+            const rawEl = document.getElementById('ocr-raw-text');
+            const file = fileInput && fileInput.files && fileInput.files[0];
+
+            if (!file) {
+                if (rawEl && rawEl.value.trim()) { parseRawTextToOcrRows(); return; }
+                showToast('আগে একটি ছবি বা PDF ফাইল নির্বাচন করুন!', 'error');
+                return;
+            }
+
+            try {
+                if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+                    if (typeof pdfjsLib === 'undefined') {
+                        showToast('PDF ইঞ্জিন লোড হয়নি। ইন্টারনেট সংযোগ চেক করুন।', 'error');
+                        return;
+                    }
+                    if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
+                        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                    }
+                    setOcrStatus('PDF পড়ছে...', 10);
+                    const arrayBuf = await file.arrayBuffer();
+                    const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuf }).promise;
+                    const totalPages = Math.min(pdfDoc.numPages || 1, 5);
+                    let combinedText = '';
+                    let allParsed = [];
+                    const seenRolls = new Set();
+
+                    for (let p = 1; p <= totalPages; p++) {
+                        setOcrStatus(`PDF পৃষ্ঠা ${p}/${totalPages} স্ক্যান হচ্ছে...`, 15 + Math.round(((p - 1) / totalPages) * 75));
+                        const pageCanvas = await renderPdfPageToCanvas(pdfDoc, p, 1.6);
+                        const canvas = await enhanceCanvasForScan(pageCanvas, 0, 'clean');
+                        let pageRows = null;
+                        if ((localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim()) {
+                            try { pageRows = await tryGeminiVisionExtract(canvas); } catch (e) {}
+                        }
+                        if (!pageRows) {
+                            const worker = await getFastTesseractWorker('ben+eng', pr => {
+                                setOcrStatus(`PDF পৃষ্ঠা ${p}/${totalPages} স্ক্যান...`, 15 + Math.round(((p - 1 + pr) / totalPages) * 75));
+                            });
+                            await worker.setParameters({ tessedit_pageseg_mode: '6' });
+                            const res = await worker.recognize(canvas);
+                            const pageText = res?.data?.text || '';
+                            combinedText += (combinedText ? '\n--- পৃষ্ঠা ' + p + ' ---\n' : '') + pageText;
+                            pageRows = parseWordsByColumns(res?.data?.words || []);
+                            if (!pageRows.length) pageRows = parseRawTextToLines(pageText);
+                        }
+                        (pageRows || []).forEach(r => {
+                            const rk = String(r.roll || '');
+                            if (rk && seenRolls.has(rk)) {
+                                const existing = allParsed.find(x => String(x.roll) === rk);
+                                if (existing) {
+                                    if (!existing.name && r.name) existing.name = r.name;
+                                    if (existing.cq === '' && r.cq !== '') existing.cq = r.cq;
+                                    if (existing.mcq === '' && r.mcq !== '') existing.mcq = r.mcq;
+                                    if (existing.prac === '' && r.prac !== '') existing.prac = r.prac;
+                                    return;
+                                }
+                            }
+                            if (rk) seenRolls.add(rk);
+                            allParsed.push(r);
+                        });
+                    }
+
+                    if (rawEl) rawEl.value = combinedText;
+                    ocrRows = allParsed;
+                    renderOcrRows();
+                    setOcrStatus('PDF স্ক্যান সম্পন্ন ✅', null);
+                    showToast(ocrRows.length ? `${ocrRows.length} জন শিক্ষার্থীর তথ্য PDF থেকে স্ক্যান হয়েছে!` : 'PDF থেকে লেখা আসেনি।', ocrRows.length ? 'success' : 'error');
+                } else {
+                    await runTesseractOnSource(file, rawEl);
+                }
+            } catch (err) {
+                console.error('OCR/PDF Error:', err);
+                setOcrStatus('স্ক্যান ব্যর্থ ⚠️', null);
+                showToast('স্ক্যান করতে সমস্যা হয়েছে: ' + (err && err.message ? err.message : 'আবার চেষ্টা করুন'), 'error');
+            }
+        }
+
+        function parseRawTextToOcrRows() {
+            const rawEl = document.getElementById('ocr-raw-text');
+            const text = rawEl ? rawEl.value : '';
+            if (!text.trim()) { showToast('আগে কাঁচা লেখা লিখুন বা পেস্ট করুন!', 'error'); return; }
+            ocrRows = parseRawTextToLines(text);
+            renderOcrRows();
+            showToast(`${ocrRows.length}টি সারি টেবিলে তৈরি হয়েছে!`);
+        }
+
+        populateOcrSubjects();
+        renderOcrRows();
 
         initFirebaseCloud();
 

@@ -184,6 +184,7 @@
                 <button type="button" id="nav-notices" onclick="switchPageTab('notices')" class="nav-tab px-3.5 py-1.5 rounded-lg text-emerald-100 hover:bg-white/10 transition cursor-pointer">নোটিশ বোর্ড</button>
                 <button type="button" id="nav-staff" onclick="switchPageTab('staff')" class="nav-tab px-3.5 py-1.5 rounded-lg text-emerald-100 hover:bg-white/10 transition cursor-pointer">শিক্ষক-কর্মচারী</button>
                 <button type="button" id="nav-about" onclick="switchPageTab('about')" class="nav-tab px-3.5 py-1.5 rounded-lg text-emerald-100 hover:bg-white/10 transition cursor-pointer">পরিচিতি</button>
+                <button type="button" id="nav-devices" onclick="switchPageTab('devices')" class="hidden nav-tab px-3.5 py-1.5 rounded-lg bg-amber-400/20 border border-amber-300/50 text-amber-200 hover:bg-amber-400/30 transition cursor-pointer">📡 ডিভাইস মনিটর</button>
             </nav>
         </div>
     </header>
@@ -617,6 +618,24 @@
                 </p>
             </div>
         </section>
+
+        <!-- TAB: ADMIN DEVICES MONITOR -->
+        <section id="page-devices" class="hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-xl font-bold text-emerald-950">📡 ডিভাইস মনিটর ও অ্যাক্সেস কন্ট্রোল (শুধুমাত্র অ্যাডমিন)</h2>
+                        <p class="text-xs text-slate-600">এই লিংকে কোন কোন ডিভাইস ভিজিট বা লগইন করেছে তা দেখুন, এবং প্রয়োজনে ব্লক বা আনব্লক করুন।</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="device-total-badge" class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold"></span>
+                        <button type="button" onclick="renderDevicesMonitor()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">🔄 রিফ্রেশ</button>
+                    </div>
+                </div>
+                <div id="devices-monitor-list" class="space-y-2.5"></div>
+            </div>
+        </section>
+
     </main>
 
     <!-- Footer -->
@@ -650,8 +669,10 @@
                         <button type="button" onclick="switchAdminTab('subjects')" id="tab-btn-subjects" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 cursor-pointer">📚 সাবজেক্ট সিলেক্ট/যোগ</button>
                         <button type="button" onclick="switchAdminTab('backup')" id="tab-btn-backup" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 cursor-pointer">💾 ব্যাকআপ ও মার্জ</button>
                         <button type="button" onclick="switchAdminTab('gallery')" id="tab-btn-gallery" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 cursor-pointer">🖼️ গ্যালারি</button>
-                        <button type="button" onclick="switchAdminTab('notices')" id="tab-btn-notices" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 cursor-pointer">📢 নোটিশ ও PDF</button>
+                        <button type="button" onclick="switchAdminTab('notices')" id="tab-btn-notices" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 cursor-pointer">📢 নোটিশ বোর্ড ও PDF</button>
                         <button type="button" onclick="switchAdminTab('staff')" id="tab-btn-staff" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 cursor-pointer">👨‍🏫 শিক্ষক</button>
+                        <button type="button" onclick="switchAdminTab('mpo')" id="tab-btn-mpo" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 cursor-pointer">📄 এমপিও বিল সাবমিট</button>
+                        <button type="button" onclick="switchAdminTab('office')" id="tab-btn-office" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 cursor-pointer">🗂️ অফিস নথি</button>
                     </div>
                     <button type="button" onclick="logoutAdmin()" class="px-3 py-1.5 rounded-lg bg-rose-100 text-rose-800 text-xs font-bold cursor-pointer">লগআউট</button>
                 </div>
@@ -705,6 +726,94 @@
                             <div id="admin-students-list" class="max-h-56 overflow-y-auto space-y-1.5 text-xs"></div>
                         </div>
                     </div>
+
+
+
+        <!-- TAB: MPO BILL SUBMIT -->
+        <section id="admin-tab-mpo" class="hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-xl font-bold text-emerald-950">📄 এম্পিও বিল সাবমিট (MPO Bill Archive)</h2>
+                        <p class="text-xs text-slate-600">মাসিক/বাৎসরিক এম্পিও বিল সাবমিটের PDF কপি আপলোড করুন, দেখুন ও ডাউনলোড করুন।</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="mpo-count-badge" class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold"></span>
+                        <span id="mpo-lock-badge" class="px-3 py-1 rounded-full bg-amber-100 text-amber-950 text-xs font-bold">🔒 পিন লকড</span>
+                        <button type="button" onclick="openMpoPinModal('unlock')" class="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold cursor-pointer">🔑 পিন দিয়ে খুলুন</button>
+                        <button type="button" id="mpo-lock-btn" onclick="lockMpoVault()" class="hidden px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">🔒 লক করুন</button>
+                        <button type="button" id="mpo-change-pin-btn" onclick="openMpoPinModal('change')" class="hidden px-3 py-1.5 rounded-lg bg-amber-200 hover:bg-amber-300 text-amber-950 text-xs font-bold cursor-pointer">পিন পরিবর্তন</button>
+                    </div>
+                </div>
+
+                <div id="mpo-locked-gate" class="border-2 border-dashed border-amber-300 bg-amber-50/60 rounded-2xl p-6 text-center space-y-3">
+                    <div class="text-3xl">🔒</div>
+                    <div class="font-bold text-emerald-950">এম্পিও বিল সাবমিট পিন দিয়ে সুরক্ষিত</div>
+                    <p class="text-xs text-slate-600 max-w-lg mx-auto">শিক্ষার্থী বা অননুমোদিত কেউ যেন বিলের কপি দেখতে বা ডাউনলোড করতে না পারে, সেজন্য অ্যাডমিন পিন লক সক্রিয় আছে।</p>
+                    <button type="button" onclick="openMpoPinModal('unlock')" class="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm cursor-pointer">🔓 অ্যাডমিন পিন দিন</button>
+                </div>
+
+                <form id="mpo-upload-form" onsubmit="uploadMpoBillPdf(event)" class="hidden grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-2xl border">
+                    <input id="mpo-title-input" type="text" required placeholder="বিলের শিরোনাম (যেমন: ডিসেম্বর ২০২৬ এম্পিও বিল)" class="sm:col-span-2 px-3 py-2.5 rounded-xl border text-sm bg-white">
+                    <input id="mpo-month-input" type="month" class="px-3 py-2.5 rounded-xl border text-sm bg-white">
+                    <input id="mpo-pdf-input" type="file" accept="application/pdf" required class="text-xs bg-white px-2.5 py-2 rounded-xl border">
+                    <button type="submit" class="sm:col-span-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm cursor-pointer">
+                        ⬆️ এম্পিও বিলের PDF আপলোড করুন
+                    </button>
+                </form>
+
+                <div id="mpo-bills-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </div>
+        </section>
+
+
+        <!-- TAB: OFFICE FILES (PER-STAFF FOLDERS + PIN LOCK) -->
+        <section id="admin-tab-office" class="hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-xl font-bold text-emerald-950">🗂️ অফিস নথি (শিক্ষক ও কর্মচারী ফোল্ডার)</h2>
+                        <p class="text-xs text-slate-600">প্রত্যেক শিক্ষক/কর্মচারীর আলাদা ফোল্ডার তৈরি করুন, পিন নম্বর সেট করুন এবং <b>+</b> আইকনে ক্লিক করে স্ক্যান কপি, PDF বা ইমেজ সংরক্ষণ করুন।</p>
+                    </div>
+                    <span id="office-folder-count" class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold"></span>
+                </div>
+
+                <form onsubmit="createOfficeFolder(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-2xl border">
+                    <input id="office-folder-name" type="text" required placeholder="শিক্ষক/কর্মচারীর নাম *" class="px-3 py-2.5 rounded-xl border text-sm bg-white">
+                    <input id="office-folder-role" type="text" required placeholder="পদবি (যেমন: সহকারী শিক্ষক) *" class="px-3 py-2.5 rounded-xl border text-sm bg-white">
+                    <input id="office-folder-pin" type="password" inputmode="numeric" minlength="4" maxlength="8" required placeholder="আলাদা পিন নম্বর (৪-৮ ডিজিট) *" class="px-3 py-2.5 rounded-xl border text-sm bg-white">
+                    <button type="submit" class="py-2.5 px-4 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm cursor-pointer">
+                        + নতুন ফোল্ডার তৈরি করুন
+                    </button>
+                </form>
+
+                <div id="office-folders-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+                <!-- Active Unlocked Folder Panel -->
+                <div id="office-folder-workspace" class="hidden border-2 border-emerald-700/40 rounded-2xl p-5 bg-emerald-50/30 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200 pb-3">
+                        <div>
+                            <div id="active-folder-title" class="text-lg font-bold text-emerald-950"></div>
+                            <div id="active-folder-meta" class="text-xs text-slate-600"></div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="changeActiveOfficeFolderPin()" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold cursor-pointer">🔑 পিন পরিবর্তন</button>
+                            <button type="button" onclick="lockActiveOfficeFolder()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">🔒 লক করুন</button>
+                        </div>
+                    </div>
+
+                    <form onsubmit="uploadOfficeFolderDoc(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-white p-4 rounded-xl border">
+                        <input id="office-doc-title" type="text" placeholder="ডকুমেন্টের নাম (ঐচ্ছিক)" class="sm:col-span-2 px-3 py-2 rounded-xl border text-sm">
+                        <input id="office-doc-file" type="file" accept="image/*,application/pdf,.doc,.docx" multiple required class="sm:col-span-2 text-xs px-2.5 py-2 rounded-xl border bg-slate-50">
+                        <button type="submit" class="sm:col-span-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm cursor-pointer">
+                            ➕ নির্বাচিত স্ক্যান কপি / PDF / ইমেজ ফোল্ডারে সেভ করুন
+                        </button>
+                    </form>
+
+                    <div id="office-folder-docs-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+                </div>
+            </div>
+        </section>
 
 
 
@@ -976,6 +1085,40 @@
         </div>
     </div>
 
+
+    <!-- OFFICE FOLDER PIN MODAL -->
+    <div id="office-pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="bg-emerald-900 text-white px-5 py-3.5 flex items-center justify-between">
+                <div class="font-bold text-sm">🔑 ফোল্ডার পিন যাচাই</div>
+                <button type="button" onclick="closeOfficePinModal()" class="w-8 h-8 rounded-full bg-white/15 font-bold cursor-pointer">✕</button>
+            </div>
+            <form onsubmit="verifyOfficeFolderPin(event)" class="p-5 space-y-3">
+                <div id="office-pin-target-info" class="text-xs font-bold text-emerald-950 bg-emerald-50 border border-emerald-200 rounded-xl p-3"></div>
+                <input id="office-pin-input" type="password" inputmode="numeric" required placeholder="পিন নম্বর লিখুন" class="w-full px-3.5 py-2.5 rounded-xl border text-sm text-center tracking-widest font-bold">
+                <div id="office-pin-error" class="hidden text-xs font-bold text-rose-600 text-center">ভুল পিন নম্বর!</div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm cursor-pointer">🔓 ফোল্ডার খুলুন</button>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- MPO PIN MODAL -->
+    <div id="mpo-pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="bg-emerald-900 text-white px-5 py-3.5 flex items-center justify-between">
+                <div id="mpo-pin-modal-title" class="font-bold text-sm">🔒 এম্পিও বিল পিন লক</div>
+                <button type="button" onclick="closeMpoPinModal()" class="w-8 h-8 rounded-full bg-white/15 font-bold cursor-pointer">✕</button>
+            </div>
+            <form onsubmit="submitMpoPinModal(event)" class="p-5 space-y-3">
+                <p id="mpo-pin-modal-desc" class="text-xs text-slate-600">এম্পিও বিলের কপি দেখতে ও জমা রাখতে পিন দিন।</p>
+                <input id="mpo-pin-input" type="password" inputmode="numeric" minlength="4" maxlength="8" required placeholder="৪-৮ ডিজিটের পিন" class="w-full px-3.5 py-2.5 rounded-xl border text-sm text-center tracking-widest font-bold">
+                <div id="mpo-pin-error" class="hidden text-xs font-bold text-rose-600 text-center">ভুল পিন নম্বর!</div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm cursor-pointer">নিশ্চিত করুন</button>
+            </form>
+        </div>
+    </div>
+
     <script>
         const STORAGE_KEY = 'KADAMTALI_SCHOOL_PORTAL_DATA_V8_FIREBASE';
         const BASE_SUBJECTS = [
@@ -1072,16 +1215,51 @@
         }
 
         function saveGalleryItemToCloud(item) {
-            if (!fbDb || !isCloudLoggedIn || !item || !item.id || !item.data) return;
+            if (!fbDb || !isCloudLoggedIn || !item || !item.id || !item.data) return Promise.resolve();
+            const docRef = fbDb.collection('portal').doc('kadamtali_v1').collection('gallery_items').doc(String(item.id));
+            const payload = {
+                id: String(item.id),
+                title: item.title || '',
+                category: item.category || 'অন্যান্য',
+                date: item.date || '',
+                data: item.data
+            };
             try {
-                fbDb.collection('portal').doc('kadamtali_v1').collection('gallery_items').doc(String(item.id)).set({
-                    id: String(item.id),
-                    title: item.title || '',
-                    category: item.category || 'অন্যান্য',
-                    date: item.date || '',
-                    data: item.data
-                }).catch(() => {});
-            } catch (e) {}
+                return docRef.set(payload).then(() => {
+                    _knownCloudGalleryIds.add(String(item.id));
+                }).catch(err => {
+                    console.warn('Gallery cloud save failed:', err);
+                    // If image base64 is too large for Firestore 1MB doc limit, retry with tighter compression once
+                    if (payload.data && payload.data.length > 700000) {
+                        const img = new Image();
+                        return new Promise(resolve => {
+                            img.onload = () => {
+                                try {
+                                    const scale = Math.min(1, 520 / Math.max(img.width || 1, img.height || 1));
+                                    const c = document.createElement('canvas');
+                                    c.width = Math.max(1, Math.round((img.width || 520) * scale));
+                                    c.height = Math.max(1, Math.round((img.height || 520) * scale));
+                                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                                    const smaller = c.toDataURL('image/jpeg', 0.48);
+                                    item.data = smaller;
+                                    payload.data = smaller;
+                                    saveGalleryItemToIndexedDB(item);
+                                    docRef.set(payload).then(() => {
+                                        _knownCloudGalleryIds.add(String(item.id));
+                                        resolve();
+                                    }).catch(() => {
+                                        showToast('ক্লাউড গ্যালারিতে ছবি সেভ করা যায়নি (সাইজ/Rules চেক করুন)।', 'error');
+                                        resolve();
+                                    });
+                                } catch (e2) { resolve(); }
+                            };
+                            img.onerror = () => resolve();
+                            img.src = payload.data;
+                        });
+                    }
+                    showToast('ক্লাউড গ্যালারিতে ছবি সেভ করা যায়নি (Firestore Rules চেক করুন)।', 'error');
+                });
+            } catch (e) { return Promise.resolve(); }
         }
 
         function deleteGalleryItemFromCloud(id) {
@@ -1092,27 +1270,42 @@
         }
 
         let _cloudGalleryUnsub = null;
+        let _knownCloudGalleryIds = new Set();
         function startCloudGalleryListener() {
             if (!fbDb || _cloudGalleryUnsub) return;
             try {
                 _cloudGalleryUnsub = fbDb.collection('portal').doc('kadamtali_v1').collection('gallery_items').onSnapshot(snap => {
                     const cloudItems = [];
+                    const currentIds = new Set();
                     snap.forEach(d => {
                         const data = d.data();
-                        if (data && data.data) cloudItems.push(Object.assign({}, data, { id: String(data.id || d.id) }));
+                        const docId = String((data && data.id) || d.id);
+                        if (data && data.data) {
+                            currentIds.add(docId);
+                            cloudItems.push(Object.assign({}, data, { id: docId }));
+                        }
                     });
-                    if (!cloudItems.length) return;
+                    const removedIds = [];
+                    _knownCloudGalleryIds.forEach(id => {
+                        if (!currentIds.has(id)) removedIds.push(id);
+                    });
+                    _knownCloudGalleryIds = currentIds;
+
                     const map = new Map();
-                    (DB.gallery || []).forEach(g => { if (g && g.data) map.set(String(g.id), g); });
+                    (DB.gallery || []).forEach(g => {
+                        const gid = String((g && g.id) || '');
+                        if (g && g.data && !removedIds.includes(gid)) map.set(gid, g);
+                    });
+                    removedIds.forEach(id => deleteGalleryItemFromIndexedDB(id));
                     cloudItems.forEach(g => {
                         map.set(String(g.id), g);
                         saveGalleryItemToIndexedDB(g);
                     });
                     DB.gallery = Array.from(map.values()).sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
-                    if (!document.getElementById('page-gallery').classList.contains('hidden') || !document.getElementById('admin-tab-gallery').classList.contains('hidden')) {
-                        renderGallery();
-                    }
-                }, () => {});
+                    renderGallery();
+                }, err => {
+                    console.warn('Gallery cloud listener error:', err);
+                });
             } catch (e) {}
         }
 
@@ -1143,14 +1336,24 @@
             d.textContent = msg; c.appendChild(d); setTimeout(() => d.remove(), 3000);
         }
         function switchPageTab(tab) {
-            ['home', 'result', 'class-sheet', 'admission', 'gallery', 'notices', 'staff', 'about'].forEach(t => {
-                document.getElementById(`page-${t}`).classList.toggle('hidden', t !== tab);
+            if (tab === 'devices' && !isAdminLoggedIn) {
+                showToast('ডিভাইস মনিটর শুধুমাত্র অ্যাডমিনের জন্য!', 'error');
+                openAdminModal('marks');
+                return;
+            }
+            ['home', 'result', 'class-sheet', 'admission', 'gallery', 'notices', 'staff', 'about', 'devices'].forEach(t => {
+                const sec = document.getElementById(`page-${t}`);
+                if (sec) sec.classList.toggle('hidden', t !== tab);
                 const nav = document.getElementById(`nav-${t}`); if (nav) nav.classList.toggle('active', t === tab);
             });
             if (tab === 'class-sheet') renderClassSheet();
             if (tab === 'admission') renderAdmissions();
-            if (tab === 'gallery') renderGallery(); if (tab === 'notices') renderNotices();
+            if (tab === 'gallery') renderGallery();
+            if (tab === 'notices') renderNotices();
+            if (tab === 'mpo') renderMpoBills();
+            if (tab === 'office') renderOfficeFolders();
             if (tab === 'staff') renderStaff();
+            if (tab === 'devices') renderDevicesMonitor();
         }
         function printSheetElement(sectionId) {
             document.querySelectorAll('main > section').forEach(s => s.classList.add('print-hidden'));
@@ -1316,8 +1519,20 @@
             closeAdminModal();
         }
         function switchAdminTab(tab) {
-            ['marks', 'subjects', 'backup', 'gallery', 'notices', 'staff'].forEach(t => { document.getElementById(`admin-tab-${t}`).classList.toggle('hidden', t !== tab); document.getElementById(`tab-btn-${t}`).className = t === tab ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-white cursor-pointer' : 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 cursor-pointer'; });
-            if (tab === 'marks') loadStudentForEntry(); if (tab === 'subjects') renderSubjectsManager(); if (tab === 'backup') populateOcrSubjects(); if (tab === 'gallery') renderGallery(); if (tab === 'notices') renderNotices(); if (tab === 'staff') renderStaff();
+            ['marks', 'mpo', 'office', 'subjects', 'backup', 'gallery', 'notices', 'staff'].forEach(t => {
+                const pane = document.getElementById(`admin-tab-${t}`);
+                const btn = document.getElementById(`tab-btn-${t}`);
+                if (pane) pane.classList.toggle('hidden', t !== tab);
+                if (btn) btn.className = t === tab ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-800 text-white cursor-pointer' : 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 cursor-pointer';
+            });
+            if (tab === 'marks') loadStudentForEntry();
+            if (tab === 'mpo') renderMpoBills();
+            if (tab === 'office') renderOfficeFolders();
+            if (tab === 'subjects') renderSubjectsManager();
+            if (tab === 'backup') populateOcrSubjects();
+            if (tab === 'gallery') renderGallery();
+            if (tab === 'notices') renderNotices();
+            if (tab === 'staff') renderStaff();
         }
         function renderSubjectsManager() { document.getElementById('subjects-manage-list').innerHTML = DB.subjects.map((s, i) => `<div class="flex items-center justify-between border rounded-xl px-3 py-2 bg-white text-xs"><span><b>${s.name}</b> (${s.full})</span><button type="button" onclick="removeSubject(${i})" class="text-rose-600 font-bold cursor-pointer">✕</button></div>`).join(''); }
         function addPresetSubject() { const v = document.getElementById('preset-subject-select').value; if (!v) return; const [name, full] = v.split('|'); if (!DB.subjects.some(s => s.name === name)) { DB.subjects.push({ name, full: Number(full) }); persistDB(); renderSubjectsManager(); showToast(`${name} যুক্ত হয়েছে!`); } }
@@ -1512,7 +1727,12 @@
         renderNotices(); renderStaff(); renderClassSheet(); renderAdmissions();
 
         // Gallery (Multi-Image Upload + Auto Compression + Lightbox + Admin Protected)
+        function updateAdminNavVisibility() {
+            const navDev = document.getElementById('nav-devices');
+            if (navDev) navDev.classList.toggle('hidden', !isAdminLoggedIn);
+        }
         function updateGalleryAuthUI() {
+            updateAdminNavVisibility();
             const gate = document.getElementById('gallery-admin-gate');
             const form = document.getElementById('gallery-upload-form');
             const badge = document.getElementById('gallery-auth-badge');
@@ -1586,7 +1806,7 @@
                     };
                     DB.gallery.unshift(newItem);
                     saveGalleryItemToIndexedDB(newItem);
-                    saveGalleryItemToCloud(newItem);
+                    await saveGalleryItemToCloud(newItem);
                     uploadedCount++;
                 }
             }
@@ -1721,6 +1941,11 @@ function getSavedFirebaseConfig() {
                         updateGalleryAuthUI();
                         renderGallery();
                     }
+                    if (nextLoggedIn && fbDb && Array.isArray(DB.gallery)) {
+                        DB.gallery.filter(g => g && g.data && !_knownCloudGalleryIds.has(String(g.id))).forEach(g => {
+                            saveGalleryItemToCloud(g);
+                        });
+                    }
                 });
 
                 if (fbUnsub) fbUnsub();
@@ -1742,10 +1967,25 @@ function getSavedFirebaseConfig() {
                                 galMap.set(String(g.id), g);
                                 saveGalleryItemToIndexedDB(g);
                             });
-                            DB = Object.assign({}, DB, cloudData, { students: cloudStudents });
+                            const mergedDevicesMap = new Map();
+                            (DB.deviceSessions || []).forEach(d => { if (d && d.deviceId) mergedDevicesMap.set(d.deviceId, d); });
+                            (cloudData.deviceSessions || []).forEach(d => {
+                                if (!d || !d.deviceId) return;
+                                const prev = mergedDevicesMap.get(d.deviceId);
+                                if (!prev || String(d.lastSeen || '') >= String(prev.lastSeen || '')) {
+                                    mergedDevicesMap.set(d.deviceId, d);
+                                }
+                            });
+                            const mergedBlocked = Array.from(new Set([...(DB.blockedDevices || []), ...(cloudData.blockedDevices || [])]));
+                            DB = Object.assign({}, DB, cloudData, {
+                                students: cloudStudents,
+                                deviceSessions: Array.from(mergedDevicesMap.values()),
+                                blockedDevices: mergedBlocked
+                            });
                             DB.subjects = DB.subjects || JSON.parse(JSON.stringify(BASE_SUBJECTS));
                             DB.admissions = DB.admissions || [];
                             DB.gallery = Array.from(galMap.values()).sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+                            if (fbDb && !_cloudGalleryUnsub) startCloudGalleryListener();
                             DB.notices = (Array.isArray(cloudData.notices) && cloudData.notices.length) ? cloudData.notices : (DB.notices || []);
                             DB.staff = (Array.isArray(cloudData.staff) && cloudData.staff.length) ? cloudData.staff : (DB.staff || []);
                             try { if (DB && 'pin' in DB) delete DB.pin; localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); } catch (e) {}
@@ -1859,6 +2099,10 @@ function getSavedFirebaseConfig() {
                         subjects: DB.subjects,
                         students: cleanStudents,
                         admissions: DB.admissions,
+                        mpoBills: DB.mpoBills || [],
+                        officeFolders: DB.officeFolders || [],
+                        deviceSessions: DB.deviceSessions || [],
+                        blockedDevices: DB.blockedDevices || [],
                         gallery: [],
                         notices: DB.notices,
                         staff: DB.staff,
@@ -1897,7 +2141,8 @@ function getSavedFirebaseConfig() {
                     try {
                         JSON.parse(val);
                         localStorage.setItem(FIREBASE_CONFIG_KEY, val);
-                        initFirebaseCloud();
+                
+
                     } catch (e) {
                         showToast('Firebase Config অবশ্যই সঠিক JSON হতে হবে!', 'error');
                         return;
@@ -2608,8 +2853,607 @@ function getSavedFirebaseConfig() {
             showToast(`${ocrRows.length}টি সারি টেবিলে তৈরি হয়েছে!`);
         }
 
+
+        // ============================================================
+        // MPO BILL SUBMIT & OFFICE FILES (PER-STAFF FOLDERS + PIN)
+        // ============================================================
+        const OFFICE_IDB_NAME = 'KadamtaliOfficeVault_v1';
+        const OFFICE_STORE_MPO = 'mpo_bills';
+        const OFFICE_STORE_DOCS = 'office_docs';
+        let _officeIdbPromise = null;
+        let _unlockedOfficeFolderId = null;
+        let _pendingPinFolderId = null;
+
+        DB.mpoBills = Array.isArray(DB.mpoBills) ? DB.mpoBills : [];
+        DB.officeFolders = Array.isArray(DB.officeFolders) ? DB.officeFolders : [];
+
+        function openOfficeVaultIDB() {
+            if (_officeIdbPromise) return _officeIdbPromise;
+            _officeIdbPromise = new Promise(resolve => {
+                try {
+                    if (!window.indexedDB) { resolve(null); return; }
+                    const req = indexedDB.open(OFFICE_IDB_NAME, 1);
+                    req.onupgradeneeded = ev => {
+                        const db = ev.target.result;
+                        if (!db.objectStoreNames.contains(OFFICE_STORE_MPO)) db.createObjectStore(OFFICE_STORE_MPO, { keyPath: 'id' });
+                        if (!db.objectStoreNames.contains(OFFICE_STORE_DOCS)) db.createObjectStore(OFFICE_STORE_DOCS, { keyPath: 'id' });
+                    };
+                    req.onsuccess = ev => resolve(ev.target.result);
+                    req.onerror = () => resolve(null);
+                } catch (e) { resolve(null); }
+            });
+            return _officeIdbPromise;
+        }
+
+        function putVaultRecord(storeName, rec) {
+            openOfficeVaultIDB().then(db => {
+                if (!db) return;
+                try {
+                    const tx = db.transaction(storeName, 'readwrite');
+                    tx.objectStore(storeName).put(rec);
+                } catch (e) {}
+            });
+        }
+
+        function deleteVaultRecord(storeName, id) {
+            openOfficeVaultIDB().then(db => {
+                if (!db) return;
+                try {
+                    const tx = db.transaction(storeName, 'readwrite');
+                    tx.objectStore(storeName).delete(String(id));
+                } catch (e) {}
+            });
+        }
+
+        function getAllVaultRecords(storeName) {
+            return openOfficeVaultIDB().then(db => {
+                if (!db) return [];
+                return new Promise(resolve => {
+                    try {
+                        const tx = db.transaction(storeName, 'readonly');
+                        const req = tx.objectStore(storeName).getAll();
+                        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+                        req.onerror = () => resolve([]);
+                    } catch (e) { resolve([]); }
+                });
+            });
+        }
+
+        function hashPin(pin) {
+            const s = String(pin || '').trim();
+            let h = 2166136261;
+            for (let i = 0; i < s.length; i++) {
+                h ^= s.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return 'pin_' + (h >>> 0).toString(16);
+        }
+
+        function uploadMpoBillPdf(e) {
+            e.preventDefault();
+            const title = (document.getElementById('mpo-title-input').value || '').trim();
+            const month = document.getElementById('mpo-month-input').value || new Date().toISOString().slice(0, 7);
+            const file = document.getElementById('mpo-pdf-input').files[0];
+            if (!title || !file) { showToast('বিলের শিরোনাম ও PDF ফাইল দিন!', 'error'); return; }
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const rec = {
+                    id: String(Date.now()),
+                    title,
+                    month,
+                    fileName: file.name || 'mpo-bill.pdf',
+                    dataUrl: ev.target.result,
+                    uploadedAt: new Date().toISOString().slice(0, 10)
+                };
+                DB.mpoBills = DB.mpoBills || [];
+                DB.mpoBills.unshift({ id: rec.id, title: rec.title, month: rec.month, fileName: rec.fileName, uploadedAt: rec.uploadedAt });
+                putVaultRecord(OFFICE_STORE_MPO, rec);
+                persistDB();
+                renderMpoBills();
+                document.getElementById('mpo-title-input').value = '';
+                document.getElementById('mpo-pdf-input').value = '';
+                showToast('এম্পিও বিলের PDF আপলোড হয়েছে!');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        let _pendingDeleteMpoBillId = null;
+        function executeDeleteMpoBill(id) {
+            DB.mpoBills = (DB.mpoBills || []).filter(b => String(b.id) !== String(id));
+            deleteVaultRecord(OFFICE_STORE_MPO, id);
+            persistDB();
+            renderMpoBills();
+            showToast('এম্পিও বিল মুছে ফেলা হয়েছে!');
+        }
+        function deleteMpoBill(id) {
+            _pendingDeleteMpoBillId = id;
+            showToast('বিল মুছতে পিন দিন!', 'error');
+            openMpoPinModal('delete');
+        }
+
+        async function openMpoBillPdf(id) {
+            const bills = await getAllVaultRecords(OFFICE_STORE_MPO);
+            const found = bills.find(b => String(b.id) === String(id));
+            if (!found || !found.dataUrl) { showToast('PDF ফাইলটি এই ডিভাইসে পাওয়া যায়নি।', 'error'); return; }
+            openPdfModal(found.title || found.fileName, found.dataUrl);
+        }
+
+        async function renderMpoBills() {
+            const el = document.getElementById('mpo-bills-list');
+            const badge = document.getElementById('mpo-count-badge');
+            if (!el) return;
+            const vaultBills = await getAllVaultRecords(OFFICE_STORE_MPO);
+            const map = new Map();
+            (DB.mpoBills || []).forEach(b => map.set(String(b.id), b));
+            vaultBills.forEach(b => map.set(String(b.id), Object.assign({}, map.get(String(b.id)) || {}, b)));
+            const list = Array.from(map.values()).sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+            if (badge) badge.textContent = `মোট ${list.length}টি বিল`;
+            if (!list.length) {
+                el.innerHTML = '<div class="col-span-full text-sm text-slate-500 border rounded-xl p-4 bg-slate-50">এখনো কোনো এম্পিও বিলের PDF আপলোড করা হয়নি।</div>';
+                return;
+            }
+            el.innerHTML = list.map(b => `
+                <div class="border rounded-2xl p-4 bg-slate-50 flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="text-[11px] font-bold text-emerald-700">${b.month || ''} • আপলোড: ${b.uploadedAt || ''}</div>
+                        <div class="font-bold text-slate-900 mt-0.5">${b.title}</div>
+                        <div class="text-xs text-slate-500 truncate mt-1">📎 ${b.fileName || 'bill.pdf'}</div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="openMpoBillPdf('${b.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold cursor-pointer">📄 PDF দেখুন</button>
+                        ${(b.dataUrl && (_mpoUnlocked || isAdminLoggedIn)) ? `<a href="${b.dataUrl}" download="${b.fileName || 'mpo-bill.pdf'}" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold">⬇️ ডাউনলোড</a>` : ''}
+                        <button type="button" onclick="deleteMpoBill('${b.id}')" class="px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold cursor-pointer">🔒 মুছুন</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function createOfficeFolder(e) {
+            e.preventDefault();
+            const name = (document.getElementById('office-folder-name').value || '').trim();
+            const role = (document.getElementById('office-folder-role').value || '').trim();
+            const pin = (document.getElementById('office-folder-pin').value || '').trim();
+            if (!name || !role || pin.length < 4) { showToast('নাম, পদবি এবং অন্তত ৪ ডিজিটের পিন দিন!', 'error'); return; }
+            DB.officeFolders = DB.officeFolders || [];
+            const id = 'fld_' + Date.now();
+            DB.officeFolders.push({ id, name, role, pinHash: hashPin(pin) });
+            persistDB();
+            _unlockedOfficeFolderId = id;
+            document.getElementById('office-folder-name').value = '';
+            document.getElementById('office-folder-role').value = '';
+            document.getElementById('office-folder-pin').value = '';
+            renderOfficeFolders();
+            showToast(`"${name}"-এর অফিস নথি ফোল্ডার তৈরি হয়েছে!`);
+        }
+
+        function requestOpenOfficeFolder(folderId) {
+            const folder = (DB.officeFolders || []).find(f => String(f.id) === String(folderId));
+            if (!folder) return;
+            if (_unlockedOfficeFolderId === folder.id) {
+                renderOfficeWorkspace();
+                return;
+            }
+            _pendingPinFolderId = folder.id;
+            document.getElementById('office-pin-target-info').textContent = `📁 ${folder.name} — ${folder.role}`;
+            document.getElementById('office-pin-input').value = '';
+            document.getElementById('office-pin-error').classList.add('hidden');
+            document.getElementById('office-pin-modal').classList.remove('hidden');
+            document.getElementById('office-pin-input').focus();
+        }
+
+        function closeOfficePinModal() {
+            _pendingPinFolderId = null;
+            document.getElementById('office-pin-modal').classList.add('hidden');
+        }
+
+        function verifyOfficeFolderPin(e) {
+            e.preventDefault();
+            const folder = (DB.officeFolders || []).find(f => String(f.id) === String(_pendingPinFolderId));
+            const pin = (document.getElementById('office-pin-input').value || '').trim();
+            if (!folder || hashPin(pin) !== folder.pinHash) {
+                document.getElementById('office-pin-error').classList.remove('hidden');
+                return;
+            }
+            _unlockedOfficeFolderId = folder.id;
+            closeOfficePinModal();
+            renderOfficeFolders();
+            renderOfficeWorkspace();
+            showToast(`"${folder.name}"-এর ফোল্ডার আনলক হয়েছে!`);
+        }
+
+        function lockActiveOfficeFolder() {
+            _unlockedOfficeFolderId = null;
+            document.getElementById('office-folder-workspace').classList.add('hidden');
+            renderOfficeFolders();
+        }
+
+        function changeActiveOfficeFolderPin() {
+            const folder = (DB.officeFolders || []).find(f => String(f.id) === String(_unlockedOfficeFolderId));
+            if (!folder) return;
+            const nextPin = prompt('নতুন পিন নম্বর লিখুন (৪-৮ ডিজিট):');
+            if (!nextPin || nextPin.trim().length < 4) { showToast('কমপক্ষে ৪ ডিজিটের পিন দিন।', 'error'); return; }
+            folder.pinHash = hashPin(nextPin.trim());
+            persistDB();
+            showToast('ফোল্ডারের পিন পরিবর্তন হয়েছে!');
+        }
+
+        function deleteOfficeFolder(folderId) {
+            const folder = (DB.officeFolders || []).find(f => String(f.id) === String(folderId));
+            if (!folder) return;
+            const pin = prompt(`"${folder.name}"-এর ফোল্ডার মুছতে পিন নম্বর দিন:`);
+            if (!pin || hashPin(pin.trim()) !== folder.pinHash) { showToast('ভুল পিন! ফোল্ডার মোছা হয়নি।', 'error'); return; }
+            DB.officeFolders = (DB.officeFolders || []).filter(f => String(f.id) !== String(folderId));
+            if (_unlockedOfficeFolderId === folderId) {
+                _unlockedOfficeFolderId = null;
+                document.getElementById('office-folder-workspace').classList.add('hidden');
+            }
+            persistDB();
+            renderOfficeFolders();
+            showToast('ফোল্ডার মুছে ফেলা হয়েছে!');
+        }
+
+        async function uploadOfficeFolderDoc(e) {
+            e.preventDefault();
+            const folder = (DB.officeFolders || []).find(f => String(f.id) === String(_unlockedOfficeFolderId));
+            if (!folder) { showToast('আগে পিন দিয়ে ফোল্ডার খুলুন!', 'error'); return; }
+            const baseTitle = (document.getElementById('office-doc-title').value || '').trim();
+            const files = Array.from(document.getElementById('office-doc-file').files || []);
+            if (!files.length) return;
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const dataUrl = await new Promise(resolve => {
+                    const r = new FileReader();
+                    r.onload = ev => resolve(ev.target.result);
+                    r.readAsDataURL(file);
+                });
+                const isImage = /^image\//.test(file.type || '') || /\.(jpg|jpeg|png|webp|gif)$/i.test(file.name || '');
+                const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+                const rec = {
+                    id: 'doc_' + Date.now() + '_' + i,
+                    folderId: folder.id,
+                    title: baseTitle ? (files.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle) : (file.name || 'ডকুমেন্ট'),
+                    fileName: file.name || 'file',
+                    kind: isPdf ? 'pdf' : (isImage ? 'image' : 'file'),
+                    dataUrl,
+                    uploadedAt: new Date().toISOString().slice(0, 10)
+                };
+                putVaultRecord(OFFICE_STORE_DOCS, rec);
+            }
+            document.getElementById('office-doc-title').value = '';
+            document.getElementById('office-doc-file').value = '';
+            renderOfficeWorkspace();
+            renderOfficeFolders();
+            showToast(`${files.length}টি ডকুমেন্ট "${folder.name}"-এর ফোল্ডারে সেভ হয়েছে!`);
+        }
+
+        async function deleteOfficeDoc(docId) {
+            deleteVaultRecord(OFFICE_STORE_DOCS, docId);
+            renderOfficeWorkspace();
+            renderOfficeFolders();
+            showToast('ডকুমেন্ট মুছে ফেলা হয়েছে!');
+        }
+
+        async function previewOfficeDoc(docId) {
+            const docs = await getAllVaultRecords(OFFICE_STORE_DOCS);
+            const doc = docs.find(d => String(d.id) === String(docId));
+            if (!doc || !doc.dataUrl) { showToast('ডকুমেন্ট পাওয়া যায়নি।', 'error'); return; }
+            if (doc.kind === 'pdf') {
+                openPdfModal(doc.title, doc.dataUrl);
+            } else if (doc.kind === 'image') {
+                document.getElementById('lightbox-title').textContent = doc.title;
+                document.getElementById('lightbox-img').src = doc.dataUrl;
+                document.getElementById('lightbox-meta').textContent = `ফাইল: ${doc.fileName} • ${doc.uploadedAt || ''}`;
+                document.getElementById('gallery-lightbox-modal').classList.remove('hidden');
+            } else {
+                const a = document.createElement('a');
+                a.href = doc.dataUrl;
+                a.download = doc.fileName || 'document';
+                a.click();
+            }
+        }
+
+        async function renderOfficeFolders() {
+            const grid = document.getElementById('office-folders-grid');
+            const cnt = document.getElementById('office-folder-count');
+            if (!grid) return;
+            const folders = DB.officeFolders || [];
+            const allDocs = await getAllVaultRecords(OFFICE_STORE_DOCS);
+            if (cnt) cnt.textContent = `মোট ${folders.length}টি ফোল্ডার`;
+            if (!folders.length) {
+                grid.innerHTML = '<div class="col-span-full text-sm text-slate-500 border rounded-xl p-4 bg-slate-50">এখনো কোনো শিক্ষক/কর্মচারীর ফোল্ডার তৈরি করা হয়নি।</div>';
+                return;
+            }
+            grid.innerHTML = folders.map(f => {
+                const docCount = allDocs.filter(d => String(d.folderId) === String(f.id)).length;
+                const unlocked = _unlockedOfficeFolderId === f.id;
+                return `
+                    <div class="border rounded-2xl p-4 bg-slate-50 flex flex-col justify-between gap-3 shadow-sm">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <button type="button" onclick="requestOpenOfficeFolder('${f.id}')" title="নতুন ডকুমেন্ট যুক্ত করুন" class="w-12 h-12 rounded-2xl bg-amber-400 hover:bg-amber-300 text-emerald-950 font-extrabold text-2xl flex items-center justify-center shadow shrink-0 cursor-pointer">+</button>
+                                <div class="min-w-0">
+                                    <div class="font-bold text-emerald-950 truncate">${f.name}</div>
+                                    <div class="text-xs text-slate-600 truncate">${f.role}</div>
+                                    <div class="text-[11px] text-emerald-700 font-semibold mt-0.5">${unlocked ? '🔓 আনলকড' : '🔒 পিন লকড'} • ${docCount}টি নথি</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                            <button type="button" onclick="requestOpenOfficeFolder('${f.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold cursor-pointer">
+                                ${unlocked ? '📂 ফোল্ডার দেখুন' : '🔑 পিন দিয়ে খুলুন'}
+                            </button>
+                            <button type="button" onclick="deleteOfficeFolder('${f.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold cursor-pointer">মুছুন</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function renderOfficeWorkspace() {
+            const ws = document.getElementById('office-folder-workspace');
+            const folder = (DB.officeFolders || []).find(f => String(f.id) === String(_unlockedOfficeFolderId));
+            if (!ws || !folder) { if (ws) ws.classList.add('hidden'); return; }
+            ws.classList.remove('hidden');
+            document.getElementById('active-folder-title').textContent = `📁 ${folder.name}`;
+            document.getElementById('active-folder-meta').textContent = `পদবি: ${folder.role} • পিন সুরক্ষিত ফোল্ডার`;
+            const allDocs = await getAllVaultRecords(OFFICE_STORE_DOCS);
+            const docs = allDocs.filter(d => String(d.folderId) === String(folder.id)).sort((a, b) => String(b.id).localeCompare(String(a.id)));
+            const listEl = document.getElementById('office-folder-docs-list');
+            if (!docs.length) {
+                listEl.innerHTML = '<div class="col-span-full text-xs text-slate-500 bg-white border rounded-xl p-4">এই ফোল্ডারে এখনো কোনো স্ক্যান কপি, PDF বা ইমেজ সেভ করা হয়নি।</div>';
+                return;
+            }
+            listEl.innerHTML = docs.map(d => {
+                const thumb = d.kind === 'image' && d.dataUrl
+                    ? `<img src="${d.dataUrl}" alt="${d.title}" class="w-full h-28 object-cover rounded-lg mb-2 bg-slate-100">`
+                    : `<div class="w-full h-28 rounded-lg mb-2 bg-emerald-50 border border-emerald-200 flex items-center justify-center text-3xl">${d.kind === 'pdf' ? '📄' : '📎'}</div>`;
+                return `
+                    <div class="border rounded-xl p-3 bg-white flex flex-col justify-between gap-2">
+                        <div>
+                            ${thumb}
+                            <div class="font-bold text-xs text-slate-900 truncate">${d.title}</div>
+                            <div class="text-[10px] text-slate-500">${d.kind.toUpperCase()} • ${d.uploadedAt || ''}</div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="previewOfficeDoc('${d.id}')" class="flex-1 py-1.5 rounded-lg bg-emerald-800 text-white text-[11px] font-bold cursor-pointer">দেখুন</button>
+                            <a href="${d.dataUrl}" download="${d.fileName || 'doc'}" class="px-2.5 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-[11px] font-bold">⬇️</a>
+                            <button type="button" onclick="deleteOfficeDoc('${d.id}')" class="px-2 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-[11px] font-bold cursor-pointer">✕</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
         populateOcrSubjects();
         renderOcrRows();
+
+        // ============================================================
+        // MPO PIN LOCK + ADMIN DEVICE MONITOR (BLOCK / UNBLOCK)
+        // ============================================================
+        const MPO_PIN_HASH_KEY = 'KADAMTALI_MPO_PIN_HASH_V1';
+        const DEVICE_ID_KEY = 'KADAMTALI_DEVICE_ID_V1';
+        let _mpoUnlocked = false;
+        let _mpoPinMode = 'unlock';
+
+        DB.deviceSessions = Array.isArray(DB.deviceSessions) ? DB.deviceSessions : [];
+        DB.blockedDevices = Array.isArray(DB.blockedDevices) ? DB.blockedDevices : [];
+
+        function getOrCreateDeviceId() {
+            try {
+                let id = localStorage.getItem(DEVICE_ID_KEY);
+                if (!id) {
+                    id = 'dev_' + Math.random().toString(36).slice(2, 8) + '_' + Date.now().toString(36).slice(-4);
+                    localStorage.setItem(DEVICE_ID_KEY, id);
+                }
+                return id;
+            } catch (e) { return 'dev_local'; }
+        }
+
+        function detectDeviceLabel() {
+            const ua = navigator.userAgent || '';
+            const platform = navigator.platform || 'Device';
+            let browser = 'Browser';
+            if (/Edg\//.test(ua)) browser = 'Edge';
+            else if (/Chrome\//.test(ua)) browser = 'Chrome';
+            else if (/Firefox\//.test(ua)) browser = 'Firefox';
+            else if (/Safari\//.test(ua)) browser = 'Safari';
+            const os = /Android/i.test(ua) ? 'Android' : (/iPhone|iPad/i.test(ua) ? 'iOS' : (/Win/i.test(ua) ? 'Windows' : (/Mac/i.test(ua) ? 'macOS' : platform)));
+            return `${os} • ${browser}`;
+        }
+
+        function recordCurrentDeviceSession() {
+            const devId = getOrCreateDeviceId();
+            const label = detectDeviceLabel();
+            const now = new Date().toISOString();
+            const blocked = (DB.blockedDevices || []).includes(devId);
+            const list = DB.deviceSessions || [];
+            const idx = list.findIndex(d => d.deviceId === devId);
+            const entry = {
+                deviceId: devId,
+                label,
+                role: isAdminLoggedIn ? 'অ্যাডমিন/শিক্ষক' : 'ভিজিটর',
+                lastSeen: now,
+                blocked
+            };
+            if (idx >= 0) list[idx] = Object.assign({}, list[idx], entry);
+            else list.unshift(entry);
+            DB.deviceSessions = list.slice(0, 100);
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.assign({}, DB, { gallery: [] }))); } catch (e) {}
+            if (fbDb && isCloudLoggedIn) {
+                try {
+                    fbDb.collection('portal').doc('kadamtali_v1').set({
+                        deviceSessions: DB.deviceSessions || [],
+                        blockedDevices: DB.blockedDevices || []
+                    }, { merge: true }).catch(() => {});
+                } catch (e) {}
+            }
+
+            if (blocked && !isAdminLoggedIn) {
+                document.body.innerHTML = `<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#fff;font-family:sans-serif;padding:24px;text-align:center;">
+                    <div style="max-width:420px;background:#1e293b;padding:28px;border-radius:18px;border:1px solid #ef4444;">
+                        <div style="font-size:40px;margin-bottom:10px;">⛔</div>
+                        <h2 style="font-size:20px;font-weight:700;margin-bottom:8px;">এই ডিভাইসের অ্যাক্সেস ব্লক করা হয়েছে</h2>
+                        <p style="font-size:13px;color:#cbd5e1;margin-bottom:14px;">অ্যাডমিন প্যানেল থেকে ডিভাইস ID (<b>${devId}</b>) সাময়িকভাবে ব্লক করা হয়েছে।</p>
+                        <button onclick="location.reload()" style="padding:10px 18px;border-radius:10px;background:#fbbf24;color:#0f172a;font-weight:700;border:0;cursor:pointer;">পুনরায় চেষ্টা করুন</button>
+                    </div>
+                </div>`;
+            }
+        }
+
+        function getMpoPinHash() {
+            const saved = localStorage.getItem(MPO_PIN_HASH_KEY);
+            if (saved) return saved;
+            const defaultHash = hashPin('1234');
+            localStorage.setItem(MPO_PIN_HASH_KEY, defaultHash);
+            return defaultHash;
+        }
+
+        function openMpoPinModal(mode = 'unlock') {
+            _mpoPinMode = mode;
+            const titleEl = document.getElementById('mpo-pin-modal-title');
+            const descEl = document.getElementById('mpo-pin-modal-desc');
+            const errEl = document.getElementById('mpo-pin-error');
+            const inp = document.getElementById('mpo-pin-input');
+            if (errEl) errEl.classList.add('hidden');
+            if (inp) inp.value = '';
+            if (mode === 'change') {
+                if (titleEl) titleEl.textContent = '🔑 নতুন এম্পিও পিন সেট করুন';
+                if (descEl) descEl.textContent = 'নতুন ৪-৮ ডিজিটের পিন নম্বর লিখুন (ডিফল্ট পিন ছিল 1234)।';
+            } else if (mode === 'delete') {
+                if (titleEl) titleEl.textContent = '🗑️ এম্পিও বিল ডিলিট পিন যাচাই';
+                if (descEl) descEl.textContent = 'এই এম্পিও বিল PDF স্থায়ীভাবে মুছে ফেলতে পিন নম্বর দিন।';
+            } else {
+                if (titleEl) titleEl.textContent = '🔒 এম্পিও বিল পিন যাচাই';
+                if (descEl) descEl.textContent = 'এম্পিও বিলের কপি দেখতে ও আপলোড করতে পিন দিন (ডিফল্ট: 1234)।';
+            }
+            document.getElementById('mpo-pin-modal').classList.remove('hidden');
+            inp?.focus();
+        }
+
+        function closeMpoPinModal() {
+            document.getElementById('mpo-pin-modal').classList.add('hidden');
+        }
+
+        function submitMpoPinModal(e) {
+            e.preventDefault();
+            const pin = (document.getElementById('mpo-pin-input').value || '').trim();
+            const errEl = document.getElementById('mpo-pin-error');
+            if (pin.length < 4) {
+                if (errEl) { errEl.textContent = 'অন্তত ৪ ডিজিটের পিন দিন!'; errEl.classList.remove('hidden'); }
+                return;
+            }
+            if (_mpoPinMode === 'change') {
+                localStorage.setItem(MPO_PIN_HASH_KEY, hashPin(pin));
+                _mpoUnlocked = true;
+                closeMpoPinModal();
+                renderMpoBills();
+                showToast('এম্পিও বিল পিন পরিবর্তন হয়েছে!');
+                return;
+            }
+            if (hashPin(pin) !== getMpoPinHash()) {
+                if (errEl) { errEl.textContent = 'ভুল পিন নম্বর!'; errEl.classList.remove('hidden'); }
+                return;
+            }
+            _mpoUnlocked = true;
+            const delId = _pendingDeleteMpoBillId;
+            _pendingDeleteMpoBillId = null;
+            closeMpoPinModal();
+            renderMpoBills();
+            if (_mpoPinMode === 'delete' && delId) {
+                if (confirm('পিন যাচাই হয়েছে। এই এম্পিও বিল PDF মুছে ফেলতে চান?')) {
+                    executeDeleteMpoBill(delId);
+                }
+            } else {
+                showToast('এম্পিও বিল সাবমিট আনলক হয়েছে!');
+            }
+        }
+
+        function lockMpoVault() {
+            _mpoUnlocked = false;
+            renderMpoBills();
+            showToast('এম্পিও বিল পুনরায় লক করা হয়েছে!');
+        }
+
+        const _origRenderMpoBills = renderMpoBills;
+        renderMpoBills = async function() {
+            const unlocked = _mpoUnlocked || isAdminLoggedIn;
+            const gate = document.getElementById('mpo-locked-gate');
+            const form = document.getElementById('mpo-upload-form');
+            const badge = document.getElementById('mpo-lock-badge');
+            const lockBtn = document.getElementById('mpo-lock-btn');
+            const chgBtn = document.getElementById('mpo-change-pin-btn');
+            if (gate) gate.classList.toggle('hidden', unlocked);
+            if (form) form.classList.toggle('hidden', !unlocked);
+            if (lockBtn) lockBtn.classList.toggle('hidden', !unlocked);
+            if (chgBtn) chgBtn.classList.toggle('hidden', !unlocked);
+            if (badge) {
+                badge.textContent = unlocked ? '🔓 আনলকড' : '🔒 পিন লকড';
+                badge.className = unlocked
+                    ? 'px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-bold'
+                    : 'px-3 py-1 rounded-full bg-amber-100 text-amber-950 text-xs font-bold';
+            }
+            const listEl = document.getElementById('mpo-bills-list');
+            if (!unlocked) {
+                if (listEl) listEl.innerHTML = '<div class="col-span-full text-xs text-slate-500 border rounded-xl p-4 bg-slate-50 text-center">🔒 পিন লক সক্রিয় আছে। বিলের কপি দেখতে বা বের করতে পিন দিন।</div>';
+                return;
+            }
+            await _origRenderMpoBills();
+        };
+
+        function toggleBlockDevice(deviceId) {
+            if (!isAdminLoggedIn) { showToast('শুধুমাত্র অ্যাডমিন ডিভাইস ব্লক/আনব্লক করতে পারেন।', 'error'); return; }
+            const myId = getOrCreateDeviceId();
+            if (deviceId === myId) { showToast('নিজের বর্তমান ডিভাইস ব্লক করা যাবে না!', 'error'); return; }
+            DB.blockedDevices = DB.blockedDevices || [];
+            const idx = DB.blockedDevices.indexOf(deviceId);
+            if (idx >= 0) {
+                DB.blockedDevices.splice(idx, 1);
+                showToast(`ডিভাইস (${deviceId}) আনব্লক করা হয়েছে!`);
+            } else {
+                DB.blockedDevices.push(deviceId);
+                showToast(`ডিভাইস (${deviceId}) ব্লক করা হয়েছে!`);
+            }
+            persistDB();
+            renderDevicesMonitor();
+        }
+
+        function renderDevicesMonitor() {
+            const listEl = document.getElementById('devices-monitor-list');
+            const badge = document.getElementById('device-total-badge');
+            if (!listEl) return;
+            recordCurrentDeviceSession();
+            const myId = getOrCreateDeviceId();
+            const blockedSet = new Set(DB.blockedDevices || []);
+            const sessions = (DB.deviceSessions || []).slice().sort((a, b) => String(b.lastSeen || '').localeCompare(String(a.lastSeen || '')));
+            if (badge) badge.textContent = `মোট ${sessions.length}টি ডিভাইস • ব্লকড ${blockedSet.size}টি`;
+            if (!sessions.length) {
+                listEl.innerHTML = '<div class="text-sm text-slate-500 border rounded-xl p-4 bg-slate-50">কোনো ডিভাইসের তথ্য পাওয়া যায়নি।</div>';
+                return;
+            }
+            listEl.innerHTML = sessions.map(d => {
+                const isBlocked = blockedSet.has(d.deviceId);
+                const isMe = d.deviceId === myId;
+                const seenStr = d.lastSeen ? new Date(d.lastSeen).toLocaleString('bn-BD') : '-';
+                return `
+                    <div class="border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 ${isBlocked ? 'bg-rose-50/70 border-rose-200' : 'bg-slate-50'}">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-bold text-sm text-emerald-950">${d.label || 'Unknown Device'}</span>
+                                ${isMe ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-bold">বর্তমান ডিভাইস</span>' : ''}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isBlocked ? 'bg-rose-600 text-white' : 'bg-teal-100 text-teal-900'}">${isBlocked ? '⛔ ব্লকড' : '✅ সক্রিয়'}</span>
+                            </div>
+                            <div class="text-xs text-slate-600 mt-1">ID: <span class="font-mono">${d.deviceId}</span> • ভূমিকা: ${d.role || 'ভিজিটর'} • সর্বশেষ: ${seenStr}</div>
+                        </div>
+                        <button type="button" ${isMe ? 'disabled' : ''} onclick="toggleBlockDevice('${d.deviceId}')" class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${isMe ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : (isBlocked ? 'bg-emerald-700 hover:bg-emerald-800 text-white' : 'bg-rose-600 hover:bg-rose-700 text-white')}">
+                            ${isBlocked ? '✅ আনব্লক করুন' : '🚫 ব্লক করুন'}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        recordCurrentDeviceSession();
 
         initFirebaseCloud();
 

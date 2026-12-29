@@ -46,6 +46,62 @@
             font-size: 10.5px !important;
             box-shadow: none !important;
         }
+                @keyframes schoolNameBounce {
+            0% { transform: translateX(0%); }
+            50% { transform: translateX(calc(100% - 100%)); }
+            100% { transform: translateX(0%); }
+        }
+        .school-marquee-track {
+            position: relative;
+            overflow: hidden;
+            max-width: 240px;
+            white-space: nowrap;
+        }
+        .school-marquee-move {
+            display: inline-block;
+            will-change: transform;
+            animation: schoolNamePingPong 6s ease-in-out infinite alternate;
+        }
+        .school-marquee-track:hover .school-marquee-move {
+            animation-play-state: paused;
+        }
+        @keyframes schoolNamePingPong {
+            0% { transform: translateX(0px); }
+            100% { transform: translateX(36px); }
+        }
+        @media (max-width: 640px) {
+            .school-marquee-track { max-width: 170px; }
+            @keyframes schoolNamePingPong {
+                0% { transform: translateX(0px); }
+                100% { transform: translateX(20px); }
+            }
+        }
+                .notice-ticker-wrap {
+            background: #ffffff;
+            border-bottom: 1px solid #cbd5e1;
+        }
+        .notice-ticker-track {
+            overflow: hidden;
+            position: relative;
+            flex: 1;
+            min-width: 0;
+        }
+        .notice-ticker-move {
+            display: inline-flex;
+            align-items: center;
+            gap: 2.5rem;
+            white-space: nowrap;
+            width: max-content;
+            will-change: transform;
+            animation: noticeTickerScroll 26s linear infinite;
+        }
+        .notice-ticker-wrap:hover .notice-ticker-move {
+            animation-play-state: paused;
+        }
+        @keyframes noticeTickerScroll {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
         .nav-tab.active {
             background-color: #fbbf24;
             color: #064e3b;
@@ -113,7 +169,7 @@
                     কউবি
                 </div>
                 <div>
-                    <div id="nav-school-name" class="text-base sm:text-lg font-bold leading-tight">কদমতলী উচ্চ বিদ্যালয়</div>
+                    <div class="school-marquee-track"><div id="nav-school-name" class="school-marquee-move text-base sm:text-lg font-bold leading-tight">কদমতলী উচ্চ বিদ্যালয়</div></div>
                     <div class="text-[11px] text-amber-200 font-medium">জ্ঞানের জন্য এসো, সেবার জন্য বেরিয়ে যাও</div>
                 </div>
             </button>
@@ -131,6 +187,18 @@
             </nav>
         </div>
     </header>
+
+    <!-- Live Notice Ticker Bar directly below header -->
+    <div id="notice-ticker-bar" class="notice-ticker-wrap shadow-sm no-print">
+        <div class="max-w-6xl mx-auto px-4 py-2 flex items-center gap-3 text-xs sm:text-sm">
+            <button type="button" onclick="switchPageTab('notices')" class="shrink-0 px-2.5 py-1 rounded-lg bg-emerald-900 text-amber-300 font-bold cursor-pointer hover:bg-emerald-800 transition">
+                📢 জরুরি নোটিশ
+            </button>
+            <div class="notice-ticker-track">
+                <div id="notice-ticker-track-content" class="notice-ticker-move text-slate-800 font-medium"></div>
+            </div>
+        </div>
+    </div>
 
     <!-- Main Container -->
     <main class="max-w-6xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
@@ -487,13 +555,13 @@
         </section>
 
         
-        <!-- TAB 4.5: GALLERY (NEW) -->
+        <!-- TAB 4.5: GALLERY (MULTI-IMAGE SUPPORT + FAST LIGHTBOX) -->
         <section id="page-gallery" class="hidden space-y-6">
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h2 class="text-xl font-bold text-emerald-950">🖼️ প্রতিষ্ঠান ও উৎসব গ্যালারি</h2>
-                        <p class="text-xs text-slate-600">বিদ্যালয়ের বিভিন্ন অনুষ্ঠান, উৎসব ও স্মরণীয় ছবি দেখুন। ছবি আপলোড ও মুছতে অ্যাডমিন জিমেইল ও পাসওয়ার্ড প্রয়োজন।</p>
+                        <h2 class="text-xl font-bold text-emerald-950">🖼️ প্রতিষ্ঠান ও উৎসব গ্যালারি <span id="gallery-total-count" class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full ml-1"></span></h2>
+                        <p class="text-xs text-slate-600">একসাথে একের অধিক (মাল্টিপল) ছবি নির্বাচন করে আপলোড করুন। যেকোনো ছবিতে ক্লিক করে বড় করে দেখুন।</p>
                     </div>
                     <div id="gallery-auth-badge" class="flex items-center gap-2"></div>
                 </div>
@@ -501,20 +569,20 @@
                     <div class="font-semibold text-amber-950">🔒 গ্যালারিতে ছবি আপলোড ও মুছার ক্ষমতা শুধু অ্যাডমিন/শিক্ষক প্যানেলের।</div>
                     <button type="button" onclick="openAdminModal('gallery')" class="px-4 py-2 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white font-bold cursor-pointer">🔐 জিমেইল দিয়ে লগইন করুন</button>
                 </div>
-                <form id="gallery-upload-form" onsubmit="uploadGalleryPhoto(event)" class="hidden grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border">
-                    <input id="gal-title" type="text" required placeholder="ছবির শিরোনাম (যেমন: বিজয় দিবস)" class="sm:col-span-2 px-3 py-2 rounded-xl border text-sm bg-white">
+                <form id="gallery-upload-form" onsubmit="uploadGalleryPhoto(event)" class="hidden grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border">
+                    <input id="gal-title" type="text" placeholder="ছবির শিরোনাম (ঐচ্ছিক, যেমন: বিজয় দিবস)" class="sm:col-span-2 px-3 py-2 rounded-xl border text-sm bg-white">
                     <select id="gal-category" class="px-3 py-2 rounded-xl border text-sm bg-white">
                         <option value="উৎসব ও অনুষ্ঠান">উৎসব ও অনুষ্ঠান</option>
                         <option value="খেলাধুলা">খেলাধুলা</option>
                         <option value="একাডেমিক">একাডেমিক</option>
                         <option value="অন্যান্য">অন্যান্য</option>
                     </select>
-                    <input id="gal-file" type="file" accept="image/*" required class="text-xs bg-white px-2 py-2 rounded-xl border">
+                    <input id="gal-file" type="file" accept="image/*" multiple required class="text-xs bg-white px-2 py-2 rounded-xl border">
                     <button type="submit" class="sm:col-span-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm cursor-pointer">
-                        ⬆️ ছবি আপলোড করুন
+                        ⬆️ একসাথে সকল নির্বাচিত ছবি আপলোড করুন
                     </button>
                 </form>
-                <div id="gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+                <div id="gallery-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
             </div>
         </section>
 
@@ -812,17 +880,17 @@
 
                     <div id="admin-tab-gallery" class="hidden space-y-4">
                         <form onsubmit="uploadGalleryPhoto(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border">
-                            <input id="admin-gal-title" type="text" required placeholder="ছবির শিরোনাম (যেমন: বিজয় দিবস)" class="sm:col-span-2 px-3 py-2 rounded-xl border text-sm bg-white">
+                            <input id="admin-gal-title" type="text" placeholder="ছবির শিরোনাম (ঐচ্ছিক, যেমন: বিজয় দিবস)" class="sm:col-span-2 px-3 py-2 rounded-xl border text-sm bg-white">
                             <select id="admin-gal-category" class="px-3 py-2 rounded-xl border text-sm bg-white">
                                 <option value="উৎসব ও অনুষ্ঠান">উৎসব ও অনুষ্ঠান</option>
                                 <option value="খেলাধুলা">খেলাধুলা</option>
                                 <option value="একাডেমিক">একাডেমিক</option>
                                 <option value="অন্যান্য">অন্যান্য</option>
                             </select>
-                            <input id="admin-gal-file" type="file" accept="image/*" required class="text-xs bg-white px-2 py-2 rounded-xl border">
-                            <button type="submit" class="sm:col-span-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm cursor-pointer">⬆️ ছবি আপলোড করুন</button>
+                            <input id="admin-gal-file" type="file" accept="image/*" multiple required class="text-xs bg-white px-2 py-2 rounded-xl border">
+                            <button type="submit" class="sm:col-span-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-sm cursor-pointer">⬆️ একসাথে সকল নির্বাচিত ছবি আপলোড করুন</button>
                         </form>
-                        <div id="admin-gallery-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+                        <div id="admin-gallery-list" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
                     </div>
 
                     <div id="admin-tab-notices" class="hidden space-y-4">
@@ -894,6 +962,20 @@
         </div>
     </div>
 
+    <!-- GALLERY LIGHTBOX MODAL (Fast Click-to-View) -->
+    <div id="gallery-lightbox-modal" onclick="closeGalleryLightbox()" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div onclick="event.stopPropagation()" class="relative max-w-4xl w-full bg-slate-900 rounded-2xl overflow-hidden shadow-2xl border border-white/10">
+            <div class="flex items-center justify-between px-4 py-2.5 bg-slate-950/80 text-white text-sm">
+                <div id="lightbox-title" class="font-bold truncate"></div>
+                <button type="button" onclick="closeGalleryLightbox()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 font-bold cursor-pointer shrink-0">✕</button>
+            </div>
+            <div class="flex items-center justify-center bg-black p-2">
+                <img id="lightbox-img" src="" alt="" class="max-h-[78vh] w-auto object-contain rounded-lg">
+            </div>
+            <div id="lightbox-meta" class="px-4 py-2 text-center text-xs text-slate-300 bg-slate-950/80"></div>
+        </div>
+    </div>
+
     <script>
         const STORAGE_KEY = 'KADAMTALI_SCHOOL_PORTAL_DATA_V8_FIREBASE';
         const BASE_SUBJECTS = [
@@ -924,8 +1006,136 @@
             } catch (e) {}
             return JSON.parse(JSON.stringify(SEED_DATA));
         }
+        // ============================================================
+        // UNLIMITED GALLERY STORAGE ENGINE (IndexedDB + Firestore Subcollection)
+        // ============================================================
+        const GAL_IDB_NAME = 'KadamtaliGalleryDB_v1';
+        const GAL_IDB_STORE = 'photos';
+        let _galIdbPromise = null;
+
+        function openGalleryIDB() {
+            if (_galIdbPromise) return _galIdbPromise;
+            _galIdbPromise = new Promise(resolve => {
+                try {
+                    if (!window.indexedDB) { resolve(null); return; }
+                    const req = indexedDB.open(GAL_IDB_NAME, 1);
+                    req.onupgradeneeded = ev => {
+                        const db = ev.target.result;
+                        if (!db.objectStoreNames.contains(GAL_IDB_STORE)) {
+                            db.createObjectStore(GAL_IDB_STORE, { keyPath: 'id' });
+                        }
+                    };
+                    req.onsuccess = ev => resolve(ev.target.result);
+                    req.onerror = () => resolve(null);
+                } catch (e) { resolve(null); }
+            });
+            return _galIdbPromise;
+        }
+
+        function saveGalleryItemToIndexedDB(item) {
+            if (!item || !item.id || !item.data) return;
+            openGalleryIDB().then(db => {
+                if (!db) return;
+                try {
+                    const tx = db.transaction(GAL_IDB_STORE, 'readwrite');
+                    tx.objectStore(GAL_IDB_STORE).put(Object.assign({}, item, { id: String(item.id) }));
+                } catch (e) {}
+            });
+        }
+
+        function deleteGalleryItemFromIndexedDB(id) {
+            openGalleryIDB().then(db => {
+                if (!db) return;
+                try {
+                    const tx = db.transaction(GAL_IDB_STORE, 'readwrite');
+                    tx.objectStore(GAL_IDB_STORE).delete(String(id));
+                } catch (e) {}
+            });
+        }
+
+        function loadAllGalleryFromIndexedDB() {
+            return openGalleryIDB().then(db => {
+                if (!db) return [];
+                return new Promise(resolve => {
+                    try {
+                        const tx = db.transaction(GAL_IDB_STORE, 'readonly');
+                        const req = tx.objectStore(GAL_IDB_STORE).getAll();
+                        req.onsuccess = () => {
+                            const items = Array.isArray(req.result) ? req.result : [];
+                            items.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+                            resolve(items);
+                        };
+                        req.onerror = () => resolve([]);
+                    } catch (e) { resolve([]); }
+                });
+            });
+        }
+
+        function saveGalleryItemToCloud(item) {
+            if (!fbDb || !isCloudLoggedIn || !item || !item.id || !item.data) return;
+            try {
+                fbDb.collection('portal').doc('kadamtali_v1').collection('gallery_items').doc(String(item.id)).set({
+                    id: String(item.id),
+                    title: item.title || '',
+                    category: item.category || 'অন্যান্য',
+                    date: item.date || '',
+                    data: item.data
+                }).catch(() => {});
+            } catch (e) {}
+        }
+
+        function deleteGalleryItemFromCloud(id) {
+            if (!fbDb || !isCloudLoggedIn || !id) return;
+            try {
+                fbDb.collection('portal').doc('kadamtali_v1').collection('gallery_items').doc(String(id)).delete().catch(() => {});
+            } catch (e) {}
+        }
+
+        let _cloudGalleryUnsub = null;
+        function startCloudGalleryListener() {
+            if (!fbDb || _cloudGalleryUnsub) return;
+            try {
+                _cloudGalleryUnsub = fbDb.collection('portal').doc('kadamtali_v1').collection('gallery_items').onSnapshot(snap => {
+                    const cloudItems = [];
+                    snap.forEach(d => {
+                        const data = d.data();
+                        if (data && data.data) cloudItems.push(Object.assign({}, data, { id: String(data.id || d.id) }));
+                    });
+                    if (!cloudItems.length) return;
+                    const map = new Map();
+                    (DB.gallery || []).forEach(g => { if (g && g.data) map.set(String(g.id), g); });
+                    cloudItems.forEach(g => {
+                        map.set(String(g.id), g);
+                        saveGalleryItemToIndexedDB(g);
+                    });
+                    DB.gallery = Array.from(map.values()).sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+                    if (!document.getElementById('page-gallery').classList.contains('hidden') || !document.getElementById('admin-tab-gallery').classList.contains('hidden')) {
+                        renderGallery();
+                    }
+                }, () => {});
+            } catch (e) {}
+        }
+
+        // Hydrate gallery from IndexedDB immediately on startup
+        loadAllGalleryFromIndexedDB().then(idbItems => {
+            if (idbItems && idbItems.length) {
+                const map = new Map();
+                (DB.gallery || []).forEach(g => { if (g && g.data) map.set(String(g.id), g); });
+                idbItems.forEach(g => { if (g && g.data) map.set(String(g.id), g); });
+                DB.gallery = Array.from(map.values()).sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+                renderGallery();
+            }
+        });
+
         function persistDB() {
-            try { if (DB && 'pin' in DB) delete DB.pin; localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); const st = document.getElementById('autosave-status'); if (st) st.textContent = `সর্বশেষ সংরক্ষিত: ${new Date().toLocaleTimeString('bn-BD')}`; } catch (e) {}
+            try {
+                if (DB && 'pin' in DB) delete DB.pin;
+                // Store lightweight copy (without giant gallery base64 blobs) in localStorage so 50-500+ photos never fail quota
+                const lightDB = Object.assign({}, DB, { gallery: [] });
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(lightDB));
+                const st = document.getElementById('autosave-status');
+                if (st) st.textContent = `সর্বশেষ সংরক্ষিত: ${new Date().toLocaleTimeString('bn-BD')}`;
+            } catch (e) {}
         }
         function showToast(msg, type = 'success') {
             const c = document.getElementById('toast-container'); const d = document.createElement('div');
@@ -1123,7 +1333,6 @@
             delete DB.students[key];
             _pendingDeletedStudentKeys.add(key);
 
-            // Immediately update localStorage without letting old snapshot resurrect it
             try {
                 if (DB && 'pin' in DB) delete DB.pin;
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
@@ -1192,7 +1401,32 @@
         function addNotice() { const title = document.getElementById('notice-title-input').value.trim(); const date = document.getElementById('notice-date-input').value || new Date().toISOString().slice(0,10); const body = document.getElementById('notice-body-input').value.trim(); const file = document.getElementById('notice-pdf-input').files[0]; if (!title) return; const saveEntry = (pdfName = '', pdfData = '') => { DB.notices.unshift({ id: Date.now(), title, date, body, pdfName, pdfData }); persistDB(); renderNotices(); document.getElementById('notice-title-input').value = ''; document.getElementById('notice-body-input').value = ''; document.getElementById('notice-pdf-input').value = ''; showToast('নোটিশ প্রকাশিত হয়েছে!'); }; if (file) { const reader = new FileReader(); reader.onload = ev => saveEntry(file.name, ev.target.result); reader.readAsDataURL(file); } else saveEntry(); }
         function openPdfModal(title, dataUrl) { document.getElementById('pdf-modal-title').textContent = title; document.getElementById('pdf-viewer-frame').src = dataUrl; document.getElementById('pdf-modal').classList.remove('hidden'); }
         function closePdfModal() { document.getElementById('pdf-viewer-frame').src = ''; document.getElementById('pdf-modal').classList.add('hidden'); }
-        function renderNotices() { document.getElementById('public-notices-list').innerHTML = DB.notices.map(n => `<div class="border rounded-2xl p-4 bg-slate-50 space-y-2"><div class="text-xs font-bold text-emerald-700">${n.date}</div><div class="font-bold text-slate-900">${n.title}</div>${n.body ? `<div class="text-xs text-slate-600">${n.body}</div>` : ''}${n.pdfData ? `<div class="pt-1 flex flex-wrap gap-2"><button type="button" onclick="openPdfModal('${n.title.replace(/'/g,"")}', '${n.pdfData}')" class="px-3 py-1.5 rounded-lg bg-emerald-800 text-white text-xs font-bold cursor-pointer">📄 PDF দেখুন</button><a href="${n.pdfData}" download="${n.pdfName || 'notice.pdf'}" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-xs font-bold">⬇️ ডাউনলোড</a></div>` : ''}</div>`).join(''); document.getElementById('admin-notices-list').innerHTML = DB.notices.map(n => `<div class="flex items-center justify-between border rounded-xl p-3 text-xs"><div><b>${n.title}</b> ${n.pdfName ? `<span class="text-emerald-700">[PDF: ${n.pdfName}]</span>` : ''}</div><button type="button" onclick="deleteNotice(${n.id})" class="px-2 py-1 rounded bg-rose-100 text-rose-700 font-bold cursor-pointer">মুছুন</button></div>`).join(''); }
+        function renderNoticeTicker() {
+            const el = document.getElementById('notice-ticker-track-content');
+            if (!el) return;
+            const notices = (DB && Array.isArray(DB.notices) && DB.notices.length)
+                ? DB.notices
+                : [{ title: 'কদমতলী উচ্চ বিদ্যালয়ের ডিজিটাল পোর্টালে স্বাগতম।', date: '২০২৬' }];
+            const makeChunk = () => notices.map(n => {
+                const safeTitle = String(n.title || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const safeDate = String(n.date || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return `<button type="button" onclick="switchPageTab('notices')" class="inline-flex items-center gap-2 text-slate-800 hover:text-emerald-800 cursor-pointer shrink-0"><span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span><span class="font-bold text-emerald-950">${safeTitle}</span>${safeDate ? `<span class="text-[11px] text-slate-500">(${safeDate})</span>` : ''}</button>`;
+            }).join('');
+            const chunk = makeChunk();
+            el.innerHTML = `<span class="inline-flex items-center gap-8 shrink-0">${chunk}</span><span class="inline-flex items-center gap-8 shrink-0" aria-hidden="true">${chunk}</span>`;
+        }
+        function renderNotices() {
+            const pub = document.getElementById('public-notices-list');
+            const adm = document.getElementById('admin-notices-list');
+            const list = (DB && Array.isArray(DB.notices)) ? DB.notices : [];
+            if (pub) {
+                pub.innerHTML = list.map(n => `<div class="border rounded-2xl p-4 bg-slate-50 space-y-2"><div class="text-xs font-bold text-emerald-700">${n.date || ''}</div><div class="font-bold text-slate-900">${n.title || ''}</div>${n.body ? `<div class="text-xs text-slate-600">${n.body}</div>` : ''}${n.pdfData ? `<div class="pt-1 flex flex-wrap gap-2"><button type="button" onclick="openPdfModal('${String(n.title || '').replace(/'/g,"")}', '${n.pdfData}')" class="px-3 py-1.5 rounded-lg bg-emerald-800 text-white text-xs font-bold cursor-pointer">📄 PDF দেখুন</button><a href="${n.pdfData}" download="${n.pdfName || 'notice.pdf'}" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-xs font-bold">⬇️ ডাউনলোড</a></div>` : ''}</div>`).join('');
+            }
+            if (adm) {
+                adm.innerHTML = list.map(n => `<div class="flex items-center justify-between border rounded-xl p-3 text-xs"><div><b>${n.title || ''}</b> ${n.pdfName ? `<span class="text-emerald-700">[PDF: ${n.pdfName}]</span>` : ''}</div><button type="button" onclick="deleteNotice(${n.id})" class="px-2 py-1 rounded bg-rose-100 text-rose-700 font-bold cursor-pointer">মুছুন</button></div>`).join('');
+            }
+            renderNoticeTicker();
+        }
         function deleteNotice(id) { DB.notices = DB.notices.filter(n => n.id !== id); persistDB(); renderNotices(); }
         let pendingStaffPhoto = '';
         function compressImageDataUrl(file, maxSize = 240, quality = 0.78, cb) {
@@ -1207,7 +1441,14 @@
                     canvas.width = w; canvas.height = h;
                     const ctx = canvas.getContext('2d');
                     ctx.drawImage(img, 0, 0, w, h);
-                    cb(canvas.toDataURL('image/jpeg', quality));
+                    let out = '';
+                    try {
+                        out = canvas.toDataURL('image/webp', quality);
+                        if (!out.startsWith('data:image/webp')) out = canvas.toDataURL('image/jpeg', quality);
+                    } catch (e) {
+                        out = canvas.toDataURL('image/jpeg', quality);
+                    }
+                    cb(out);
                 };
                 img.onerror = () => cb(ev.target.result || '');
                 img.src = ev.target.result;
@@ -1262,9 +1503,15 @@
         function openSettings() { document.getElementById('set-school-name').value = DB.schoolName; document.getElementById('settings-modal').classList.remove('hidden'); }
         function closeSettings() { document.getElementById('settings-modal').classList.add('hidden'); }
         function saveSettings() { const n = document.getElementById('set-school-name').value.trim(); if (n) { DB.schoolName = n; document.getElementById('nav-school-name').textContent = n; document.getElementById('hero-school-name').textContent = n; } persistDB(); closeSettings(); showToast('সেটিংস সংরক্ষিত হয়েছে!'); }
+        try {
+            const navN = document.getElementById('nav-school-name');
+            const heroN = document.getElementById('hero-school-name');
+            if (navN && DB && DB.schoolName) navN.textContent = DB.schoolName;
+            if (heroN && DB && DB.schoolName) heroN.textContent = DB.schoolName;
+        } catch (e) {}
         renderNotices(); renderStaff(); renderClassSheet(); renderAdmissions();
 
-        // Gallery (Admin PIN Protected)
+        // Gallery (Multi-Image Upload + Auto Compression + Lightbox + Admin Protected)
         function updateGalleryAuthUI() {
             const gate = document.getElementById('gallery-admin-gate');
             const form = document.getElementById('gallery-upload-form');
@@ -1280,10 +1527,24 @@
                 badge.innerHTML = '<button type="button" onclick="openAdminModal(\'gallery\')" class="px-3 py-1.5 rounded-lg bg-emerald-800 text-white text-xs font-bold cursor-pointer">🔐 অ্যাডমিন লগইন</button>';
             }
         }
-        function uploadGalleryPhoto(e) {
+
+        function openGalleryLightbox(id) {
+            const item = (DB.gallery || []).find(g => String(g.id) === String(id));
+            if (!item || !item.data) return;
+            document.getElementById('lightbox-title').textContent = item.title || 'গ্যালারির ছবি';
+            document.getElementById('lightbox-img').src = item.data;
+            document.getElementById('lightbox-meta').textContent = `${item.category || ''} • ${item.date || ''}`;
+            document.getElementById('gallery-lightbox-modal').classList.remove('hidden');
+        }
+        function closeGalleryLightbox() {
+            document.getElementById('gallery-lightbox-modal').classList.add('hidden');
+            document.getElementById('lightbox-img').src = '';
+        }
+
+        async function uploadGalleryPhoto(e) {
             e.preventDefault();
             if (!isAdminLoggedIn) {
-                showToast('ছবি আপলোড করতে অ্যাডমিন পিন দিয়ে লগইন করুন!', 'error');
+                showToast('ছবি আপলোড করতে অ্যাডমিন প্যানেল থেকে লগইন করুন!', 'error');
                 openAdminModal('gallery');
                 return;
             }
@@ -1291,45 +1552,92 @@
             const titleEl = document.getElementById(isAdminForm ? 'admin-gal-title' : 'gal-title');
             const catEl = document.getElementById(isAdminForm ? 'admin-gal-category' : 'gal-category');
             const fileEl = document.getElementById(isAdminForm ? 'admin-gal-file' : 'gal-file');
-            const title = (titleEl && titleEl.value || '').trim();
+            const baseTitle = (titleEl && titleEl.value || '').trim();
             const category = (catEl && catEl.value) || 'উৎসব ও অনুষ্ঠান';
-            const file = fileEl && fileEl.files && fileEl.files[0];
-            if (!title || !file) return;
-            const reader = new FileReader();
-            reader.onload = ev => {
-                DB.gallery = DB.gallery || [];
-                DB.gallery.unshift({ id: Date.now(), title, category, date: new Date().toISOString().slice(0,10), data: ev.target.result });
-                persistDB(); renderGallery();
-                if (titleEl) titleEl.value = '';
-                if (fileEl) fileEl.value = '';
-                showToast('ছবি গ্যালারিতে যুক্ত হয়েছে!');
-            };
-            reader.readAsDataURL(file);
+            const files = fileEl && fileEl.files ? Array.from(fileEl.files) : [];
+            if (!files.length) {
+                showToast('অন্তত একটি ছবি নির্বাচন করুন!', 'error');
+                return;
+            }
+
+            DB.gallery = DB.gallery || [];
+            const today = new Date().toISOString().slice(0, 10);
+            let uploadedCount = 0;
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const cleanName = (file.name || '').replace(/\.[^.]+$/, '');
+                const photoTitle = baseTitle
+                    ? (files.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle)
+                    : (cleanName || `ছবি ${i + 1}`);
+
+                const compressedUrl = await new Promise(resolve => {
+                    // Smart compression (max 720px, WebP/JPEG 0.56) -> ~25-45KB per photo, crisp visuals, fits 100+ photos easily
+                    compressImageDataUrl(file, 720, 0.56, dataUrl => resolve(dataUrl));
+                });
+
+                if (compressedUrl) {
+                    const newItem = {
+                        id: Date.now() + i,
+                        title: photoTitle,
+                        category,
+                        date: today,
+                        data: compressedUrl
+                    };
+                    DB.gallery.unshift(newItem);
+                    saveGalleryItemToIndexedDB(newItem);
+                    saveGalleryItemToCloud(newItem);
+                    uploadedCount++;
+                }
+            }
+
+            persistDB();
+            renderGallery();
+            if (titleEl) titleEl.value = '';
+            if (fileEl) fileEl.value = '';
+            showToast(`${uploadedCount}টি ছবি সফলভাবে গ্যালারিতে যুক্ত হয়েছে!`);
         }
+
         function deleteGalleryPhoto(id) {
             if (!isAdminLoggedIn) {
-                showToast('ছবি মুছতে অ্যাডমিন পিন দিয়ে লগইন করুন!', 'error');
+                showToast('ছবি মুছতে অ্যাডমিন প্যানেল থেকে লগইন করুন!', 'error');
                 openAdminModal('gallery');
                 return;
             }
-            DB.gallery = (DB.gallery || []).filter(g => g.id !== id);
+            DB.gallery = (DB.gallery || []).filter(g => String(g.id) !== String(id));
+            deleteGalleryItemFromIndexedDB(id);
+            deleteGalleryItemFromCloud(id);
             persistDB(); renderGallery();
             showToast('ছবি মুছে ফেলা হয়েছে!');
         }
+
         function renderGallery() {
             updateGalleryAuthUI();
             const el = document.getElementById('gallery-grid');
             const adminEl = document.getElementById('admin-gallery-list');
+            const countBadge = document.getElementById('gallery-total-count');
             const items = (DB.gallery || []).filter(g => g.data);
+            if (countBadge) countBadge.textContent = items.length ? `মোট ${items.length}টি ছবি` : '';
             if (el) {
                 if (!items.length) {
-                    el.innerHTML = '<div class="col-span-full text-sm text-slate-500">এখনো কোনো ছবি আপলোড করা হয়নি। অ্যাডমিন প্যানেল থেকে ছবি যুক্ত করুন।</div>';
+                    el.innerHTML = '<div class="col-span-full text-sm text-slate-500">এখনো কোনো ছবি আপলোড করা হয়নি। অ্যাডমিন প্যানেল থেকে একের অধিক ছবি যুক্ত করুন।</div>';
                 } else {
                     el.innerHTML = items.map(g => {
                         const delBtn = isAdminLoggedIn
-                            ? `<button type="button" onclick="deleteGalleryPhoto(${g.id})" class="px-2 py-1 rounded bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer">মুছুন</button>`
+                            ? `<button type="button" onclick="event.stopPropagation(); deleteGalleryPhoto(${g.id})" class="px-2 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-[11px] font-bold cursor-pointer shrink-0">মুছুন</button>`
                             : '';
-                        return `<div class="border rounded-2xl overflow-hidden bg-slate-50 shadow-sm"><img src="${g.data}" alt="${g.title}" class="w-full h-48 object-cover"><div class="p-3 flex items-start justify-between gap-2"><div><div class="font-bold text-sm text-emerald-950">${g.title}</div><div class="text-[11px] text-slate-500">${g.category} • ${g.date}</div></div>${delBtn}</div></div>`;
+                        return `<div onclick="openGalleryLightbox(${g.id})" class="group border rounded-2xl overflow-hidden bg-slate-50 shadow-sm hover:shadow-md transition cursor-pointer">
+                            <div class="overflow-hidden bg-slate-200 aspect-[4/3]">
+                                <img src="${g.data}" alt="${g.title}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition duration-200">
+                            </div>
+                            <div class="p-2.5 flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="font-bold text-xs text-emerald-950 truncate">${g.title}</div>
+                                    <div class="text-[10px] text-slate-500 truncate">${g.category} • ${g.date}</div>
+                                </div>
+                                ${delBtn}
+                            </div>
+                        </div>`;
                     }).join('');
                 }
             }
@@ -1337,7 +1645,13 @@
                 if (!items.length) {
                     adminEl.innerHTML = '<div class="col-span-full text-xs text-slate-500">গ্যালারিতে কোনো ছবি নেই।</div>';
                 } else {
-                    adminEl.innerHTML = items.map(g => `<div class="border rounded-xl overflow-hidden bg-white"><img src="${g.data}" alt="${g.title}" class="w-full h-32 object-cover"><div class="p-2 flex items-center justify-between gap-2 text-xs"><span class="font-bold truncate">${g.title}</span><button type="button" onclick="deleteGalleryPhoto(${g.id})" class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold cursor-pointer">মুছুন</button></div></div>`).join('');
+                    adminEl.innerHTML = items.map(g => `<div class="border rounded-xl overflow-hidden bg-white shadow-sm">
+                        <img src="${g.data}" alt="${g.title}" loading="lazy" decoding="async" onclick="openGalleryLightbox(${g.id})" class="w-full h-28 object-cover cursor-pointer">
+                        <div class="p-2 flex items-center justify-between gap-1.5 text-[11px]">
+                            <span class="font-bold truncate">${g.title}</span>
+                            <button type="button" onclick="deleteGalleryPhoto(${g.id})" class="px-1.5 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold cursor-pointer shrink-0">মুছুন</button>
+                        </div>
+                    </div>`).join('');
                 }
             }
         }
@@ -1395,6 +1709,7 @@ function getSavedFirebaseConfig() {
                 }
                 fbAuth = firebase.auth();
                 fbDb = firebase.firestore();
+                startCloudGalleryListener();
                 updateCloudBadge('☁️ সংযুক্ত হচ্ছে...', 'local');
 
                 fbAuth.onAuthStateChanged(user => {
@@ -1416,22 +1731,30 @@ function getSavedFirebaseConfig() {
                         const stamp = String(cloudData && cloudData.updatedAt || '');
                         if (stamp && stamp === _lastCloudStamp) return;
                         _lastCloudStamp = stamp;
-                        if (cloudData && cloudData.students) {
+                        if (cloudData) {
                             const cloudStudents = Object.assign({}, cloudData.students || {});
                             _pendingDeletedStudentKeys.forEach(k => delete cloudStudents[k]);
+                            const existingGallery = (DB.gallery || []).filter(g => g && g.data);
+                            const incomingGallery = (cloudData.gallery || []).filter(g => g && g.data);
+                            const galMap = new Map();
+                            existingGallery.forEach(g => galMap.set(String(g.id), g));
+                            incomingGallery.forEach(g => {
+                                galMap.set(String(g.id), g);
+                                saveGalleryItemToIndexedDB(g);
+                            });
                             DB = Object.assign({}, DB, cloudData, { students: cloudStudents });
                             DB.subjects = DB.subjects || JSON.parse(JSON.stringify(BASE_SUBJECTS));
                             DB.admissions = DB.admissions || [];
-                            DB.gallery = DB.gallery || [];
-                            DB.notices = DB.notices || [];
-                            DB.staff = DB.staff || [];
+                            DB.gallery = Array.from(galMap.values()).sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+                            DB.notices = (Array.isArray(cloudData.notices) && cloudData.notices.length) ? cloudData.notices : (DB.notices || []);
+                            DB.staff = (Array.isArray(cloudData.staff) && cloudData.staff.length) ? cloudData.staff : (DB.staff || []);
                             try { if (DB && 'pin' in DB) delete DB.pin; localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); } catch (e) {}
                             const navN = document.getElementById('nav-school-name');
                             const heroN = document.getElementById('hero-school-name');
                             if (navN) navN.textContent = DB.schoolName || 'কদমতলী উচ্চ বিদ্যালয়';
                             if (heroN) heroN.textContent = DB.schoolName || 'কদমতলী উচ্চ বিদ্যালয়';
                             updateCloudBadge('🟢 লাইভ ক্লাউড চালু', 'live');
-                            // Only re-render currently visible tab to keep UI ultra-fast
+                            renderNoticeTicker();
                             const activeSec = ['home','result','class-sheet','admission','gallery','notices','staff','about'].find(t => {
                                 const el = document.getElementById('page-' + t);
                                 return el && !el.classList.contains('hidden');
@@ -1493,14 +1816,11 @@ function getSavedFirebaseConfig() {
             if (!FieldValue) return;
             const updates = { updatedAt: new Date().toISOString() };
             keys.forEach(k => {
-                // Escape dots safely by using Firestore update() with FieldPath or set() fallback
                 if (!k.includes('.')) {
                     updates['students.' + k] = FieldValue.delete();
                 }
             });
             const docRef = fbDb.collection('portal').doc('kadamtali_v1');
-            const fpUpdates = keys.map(k => ({ key: k, parts: k.split('.') }));
-            // Use transaction to guarantee exact key deletion from students map regardless of dots/pipes
             fbDb.runTransaction(async tx => {
                 const snap = await tx.get(docRef);
                 if (!snap.exists) return;
@@ -1520,7 +1840,6 @@ function getSavedFirebaseConfig() {
                 keys.forEach(k => _pendingDeletedStudentKeys.delete(k));
                 updateCloudBadge('🟢 লাইভ সিঙ্ক হয়েছে', 'live');
             }).catch(() => {
-                // Fallback if transaction fails
                 if (Object.keys(updates).length > 1) {
                     docRef.set(updates, { merge: true }).catch(() => {});
                 }
@@ -1540,12 +1859,11 @@ function getSavedFirebaseConfig() {
                         subjects: DB.subjects,
                         students: cleanStudents,
                         admissions: DB.admissions,
-                        gallery: (DB.gallery || []).slice(0, 20),
+                        gallery: [],
                         notices: DB.notices,
                         staff: DB.staff,
                         updatedAt: new Date().toISOString()
                     };
-                    // Use merge: false on students replacement if deletions happened, or merge: true otherwise
                     const docRef = fbDb.collection('portal').doc('kadamtali_v1');
                     const writePromise = keysToDelete.length
                         ? docRef.set(payload, { merge: false })
@@ -1751,7 +2069,6 @@ function getSavedFirebaseConfig() {
             });
         }
 
-        // Tier 1: Gemini Vision API Structured JSON Extraction (Schema-enforced, all rows)
         async function tryGeminiVisionExtract(canvas) {
             const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
             if (!apiKey) return null;
@@ -1818,7 +2135,6 @@ function getSavedFirebaseConfig() {
             }));
         }
 
-        // Tier 2: Bounding-Box Column-Aware Parser (uses word X/Y coordinates from Tesseract)
         function parseWordsByColumns(words) {
             if (!Array.isArray(words) || !words.length) return [];
             const items = words
@@ -1839,8 +2155,7 @@ function getSavedFirebaseConfig() {
 
             if (!items.length) return [];
 
-            // Detect header column X positions if present
-            let colBounds = null; // { rollMax, nameMax, cqMax, mcqMax, pracMax }
+            let colBounds = null;
             const headerWords = items.filter(it => /^(roll|রোল|name|নাম|cq|সিকিউ|mcq|এমসিকিউ|prac|ব্যবহারিক|total|মোট)$/i.test(it.text));
             const rollH = headerWords.find(h => /^(roll|রোল)$/i.test(h.text));
             const nameH = headerWords.find(h => /^(name|নাম)$/i.test(h.text));
@@ -1856,11 +2171,9 @@ function getSavedFirebaseConfig() {
                 colBounds = { rollH, nameH, cqH, mcqH, pracH, edges };
             }
 
-            // Group words into horizontal rows by Y center tolerance
             items.sort((a, b) => a.yc - b.yc);
             const rows = [];
             items.forEach(it => {
-                // Skip header words themselves
                 if (/^(roll|রোল|name|নাম|cq|সিকিউ|mcq|এমসিকিউ|prac|ব্যবহারিক|total|মোট|ক্রমিক)$/i.test(it.text)) return;
                 const h = Math.max(12, it.y1 - it.y0);
                 let target = null;
@@ -1878,8 +2191,6 @@ function getSavedFirebaseConfig() {
                 }
             });
 
-            // Determine column centers from numeric/text clusters if header not found
-            const allNums = items.filter(it => /^\d+(?:\.\d+)?$/.test(it.text));
             const minX = Math.min(...items.map(i => i.x0));
             const maxX = Math.max(...items.map(i => i.x1));
             const spanX = Math.max(1, maxX - minX);
@@ -1922,7 +2233,6 @@ function getSavedFirebaseConfig() {
                     if (!Number.isNaN(mcqNum) && buckets.mcq.length) mcq = mcqNum;
                     if (!Number.isNaN(pracNum) && buckets.prac.length) prac = pracNum;
                 } else {
-                    // Positional fallback: left-most small integer = roll, text words = name, right-side numbers = CQ, MCQ, Prac
                     const leftWord = r.words[0];
                     const leftNum = /^\d+$/.test(leftWord.text) ? Number(leftWord.text) : 0;
                     const nameParts = [];
@@ -1942,7 +2252,6 @@ function getSavedFirebaseConfig() {
                     if (numTokens.length >= 1) cq = numTokens[0];
                     if (numTokens.length >= 2) mcq = numTokens[1];
                     if (numTokens.length >= 3) {
-                        // Ignore trailing Total if CQ + MCQ === Total
                         if (numTokens.length === 3 && Math.abs((numTokens[0] + numTokens[1]) - numTokens[2]) <= 1) {
                             prac = '';
                         } else {
@@ -1956,7 +2265,6 @@ function getSavedFirebaseConfig() {
                 parsed.push({ roll, name, cq, mcq, prac });
             });
 
-            // Sort by roll and keep separate rows even if a roll has blank name (never shift next roll's name!)
             parsed.sort((a, b) => Number(a.roll) - Number(b.roll));
             return parsed;
         }
@@ -1991,7 +2299,6 @@ function getSavedFirebaseConfig() {
             setOcrStatus('ছবি প্রস্তুত হচ্ছে...', 10);
             const canvas = await enhanceCanvasForScan(source, 0, 'clean');
 
-            // 1) Try Gemini Vision API first if configured (highest accuracy)
             if ((localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim()) {
                 try {
                     setOcrStatus('Gemini Vision দিয়ে স্ক্যান হচ্ছে...', 45);
@@ -2010,7 +2317,6 @@ function getSavedFirebaseConfig() {
                 }
             }
 
-            // 2) Fallback: Tesseract Word/BBox Column-Aware OCR
             if (typeof Tesseract === 'undefined') {
                 showToast('OCR ইঞ্জিন লোড হয়নি। ইন্টারনেট সংযোগ চেক করুন।', 'error');
                 return;

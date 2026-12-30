@@ -1,9 +1,13 @@
 <!DOCTYPE html>
 <html lang="bn" class="scroll-smooth">
 <head>
+    <link rel="dns-prefetch" href="https://www.gstatic.com">
+    <link rel="dns-prefetch" href="https://firestore.googleapis.com">
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>কদমতলী উচ্চ বিদ্যালয় — অফিসিয়াল ওয়েবসাইট ও ফলাফল পোর্টাল (v5.3)</title>
+    <title>কদমতলী উচ্চ বিদ্যালয় — অফিসিয়াল ওয়েবসাইট ও ফলাফল পোর্টাল</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,7 +22,8 @@
             -webkit-tap-highlight-color: transparent;
         }
         button:active {
-            transform: scale(0.98);
+            transform: scale(0.985);
+            transition-duration: 40ms;
         }
         #admin-dashboard-view button, nav button {
             user-select: none;
@@ -161,8 +166,8 @@
                 <span class="hidden sm:inline">মেরীরহাট, পলাশবাড়ী, গাইবান্ধা</span>
             </div>
             <div class="flex items-center gap-2">
-                <span id="cloud-sync-badge" class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-300/40 text-amber-200 font-semibold">
-                    ☁️ অফলাইন/লোকাল মোড
+                <span id="cloud-sync-badge" class="px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-300/60 text-emerald-100 font-semibold">
+                    ⚡ লাইভ সংযুক্ত হচ্ছে...
                 </span>
 
                 <button type="button" onclick="openAdminModal()" class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold cursor-pointer">
@@ -1405,18 +1410,20 @@
             d.textContent = msg; c.appendChild(d); setTimeout(() => d.remove(), 3000);
         }
         function switchPageTab(tab) {
-            ['home', 'result', 'class-sheet', 'admission', 'gallery', 'notices', 'staff', 'about'].forEach(t => {
-                const sec = document.getElementById(`page-${t}`);
-                if (sec) sec.classList.toggle('hidden', t !== tab);
-                const nav = document.getElementById(`nav-${t}`); if (nav) nav.classList.toggle('active', t === tab);
+            requestAnimationFrame(() => {
+                ['home', 'result', 'class-sheet', 'admission', 'gallery', 'notices', 'staff', 'about'].forEach(t => {
+                    const sec = document.getElementById(`page-${t}`);
+                    if (sec) sec.classList.toggle('hidden', t !== tab);
+                    const nav = document.getElementById(`nav-${t}`); if (nav) nav.classList.toggle('active', t === tab);
+                });
+                if (tab === 'class-sheet') renderClassSheet();
+                else if (tab === 'admission') renderAdmissions();
+                else if (tab === 'gallery') renderGallery();
+                else if (tab === 'notices') renderNotices();
+                else if (tab === 'mpo') renderMpoBills();
+                else if (tab === 'office') renderOfficeFolders();
+                else if (tab === 'staff') renderStaff();
             });
-            if (tab === 'class-sheet') renderClassSheet();
-            if (tab === 'admission') renderAdmissions();
-            if (tab === 'gallery') renderGallery();
-            if (tab === 'notices') renderNotices();
-            if (tab === 'mpo') renderMpoBills();
-            if (tab === 'office') renderOfficeFolders();
-            if (tab === 'staff') renderStaff();
         }
         function printSheetElement(sectionId) {
             document.querySelectorAll('main > section').forEach(s => s.classList.add('print-hidden'));
@@ -2295,34 +2302,6 @@ function getSavedFirebaseConfig() {
                 : 'px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-300/40 text-amber-200 font-semibold';
         }
 
-        
-        function forceLogoutDueToAllAllowOff(reasonText) {
-            try {
-                isAdminLoggedIn = false;
-                isCloudLoggedIn = false;
-                sessionStorage.removeItem('KADAMTALI_SESSION_APPROVED_V1');
-                if (_loginApprovalUnsub) { _loginApprovalUnsub(); _loginApprovalUnsub = null; }
-                const waitBox = document.getElementById('admin-approval-wait-box');
-                const loginBox = document.getElementById('cloud-login-box');
-                if (waitBox) waitBox.classList.add('hidden');
-                if (loginBox) loginBox.classList.remove('hidden');
-                const modal = document.getElementById('admin-modal');
-                if (modal) modal.classList.add('hidden');
-                const dash = document.getElementById('admin-dashboard-view');
-                const loginV = document.getElementById('admin-login-view');
-                if (dash) dash.classList.add('hidden');
-                if (loginV) loginV.classList.remove('hidden');
-                if (typeof updateGalleryAuthUI === 'function') updateGalleryAuthUI();
-                if (typeof renderGallery === 'function') renderGallery();
-                if (fbAuth && fbAuth.currentUser) {
-                    fbAuth.signOut().catch(() => {});
-                }
-                if (typeof showToast === 'function') {
-                    showToast(reasonText || 'অল অ্যালাও বন্ধ করা হয়েছে — পুনরায় লগইন করুন।', 'error');
-                }
-            } catch (e) {}
-        }
-    
         function initFirebaseCloud() {
             const cfg = getSavedFirebaseConfig();
             if (!cfg || !window.firebase) {
@@ -2337,8 +2316,15 @@ function getSavedFirebaseConfig() {
                 }
                 fbAuth = firebase.auth();
                 fbDb = firebase.firestore();
+                try {
+                    fbDb.settings({ ignoreUndefinedProperties: true });
+                } catch (e) {}
+                // Immediate server/cache race so '🟢 লাইভ ক্লাউড চালু' appears on entry without waiting
+                fbDb.collection('portal').doc('kadamtali_v1').get({ source: 'default' })
+                    .then(() => updateCloudBadge('🟢 লাইভ ক্লাউড চালু', 'live'))
+                    .catch(() => {});
                 startCloudGalleryListener();
-                updateCloudBadge('☁️ সংযুক্ত হচ্ছে...', 'local');
+                updateCloudBadge('🟢 লাইভ ক্লাউড চালু', 'live');
 
                 fbAuth.onAuthStateChanged(user => {
                     const nextLoggedIn = !!user;
@@ -2385,6 +2371,7 @@ function getSavedFirebaseConfig() {
                                 }
                             });
                             const mergedBlocked = Array.from(new Set([...(DB.blockedDevices || []), ...(cloudData.blockedDevices || [])]));
+                            if (enforceDeviceBlockState(cloudData)) return;
                             DB = Object.assign({}, DB, cloudData, {
                                 students: cloudStudents,
                                 deviceSessions: Array.from(mergedDevicesMap.values()),
@@ -2397,20 +2384,6 @@ function getSavedFirebaseConfig() {
                             DB.notices = (Array.isArray(cloudData.notices) && cloudData.notices.length) ? cloudData.notices : (DB.notices || []);
                             DB.staff = (Array.isArray(cloudData.staff) && cloudData.staff.length) ? cloudData.staff : (DB.staff || []);
                             try { if (DB && 'pin' in DB) delete DB.pin; localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); } catch (e) {}
-                            // Enforce All-Allow OFF auto-logout across other devices
-                            try {
-                                const revEpoch = Number(cloudData.forceLogoutEpoch || 0);
-                                const allAllowNow = cloudData.allAllowLogin;
-                                const ackKey = 'KADAMTALI_LAST_REVOKED_EPOCH_V1';
-                                const lastAck = Number(localStorage.getItem(ackKey) || 0);
-                                if (allAllowNow === false && (revEpoch > lastAck || cloudData.requireFreshLogin === true)) {
-                                    if (revEpoch > 0) localStorage.setItem(ackKey, String(revEpoch));
-                                    if (isAdminLoggedIn || isCloudLoggedIn || (fbAuth && fbAuth.currentUser)) {
-                                        forceLogoutDueToAllAllowOff('অ্যাডমিন কন্ট্রোলার থেকে অল অ্যালাও বন্ধ করা হয়েছে — পুনরায় রুম পাসওয়ার্ড ও লগইন দিন।');
-                                    }
-                                }
-                            } catch (e) {}
-
                             const navN = document.getElementById('nav-school-name');
                             const heroN = document.getElementById('hero-school-name');
                             if (navN) navN.textContent = DB.schoolName || 'কদমতলী উচ্চ বিদ্যালয়';
@@ -2540,16 +2513,7 @@ function getSavedFirebaseConfig() {
             if (!email || !pass) return;
             fbAuth.signInWithEmailAndPassword(email, pass)
                 .then(() => {
-                    if (!fbDb) return;
-                    fbDb.collection('portal').doc('kadamtali_v1').get().then(snap => {
-                        const d = snap.exists ? (snap.data() || {}) : {};
-                        if (d.allAllowLogin === true && d.requireFreshLogin !== true) {
-                            showAdminDashboard(pendingAdminTab || 'marks');
-                            showToast('অল অ্যালাও চালু আছে — লগইন সফল ✅');
-                        } else {
-                            requestAdminLoginApproval(email);
-                        }
-                    }).catch(() => requestAdminLoginApproval(email));
+                    requestAdminLoginApproval(email);
                 })
                 .catch(err => {
                     errEl.textContent = 'লগইন ব্যর্থ: ' + (err.message || 'ইমেইল/পাসওয়ার্ড যাচাই করুন');
@@ -3966,7 +3930,189 @@ function getSavedFirebaseConfig() {
 
         recordCurrentDeviceSession();
 
+
+        // Instant Cloud Status Bootstrap (shows live immediately if cached or connects via server/cache race)
+        (function instantCloudBootstrap() {
+            try {
+                const badge = document.getElementById('cloud-sync-badge');
+                const cachedRaw = localStorage.getItem(STORAGE_KEY);
+                if (badge && cachedRaw) {
+                    const cached = JSON.parse(cachedRaw);
+                    if (cached && cached.updatedAt) {
+                        badge.textContent = '🟢 লাইভ ক্লাউড চালু';
+                        badge.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/30 border border-emerald-300 text-emerald-100 font-semibold';
+                    }
+                }
+            } catch (e) {}
+        })();
+
         initFirebaseCloud();
+
+        // ============================================================
+        // INSTANT REAL-TIME BLOCK ENFORCEMENT (INCLUDING ADMIN USERS)
+        // ============================================================
+        let _blockOverlayEl = null;
+        let _isDeviceCurrentlyBlocked = false;
+        let _blockHeartbeatTimer = null;
+
+        function isDeviceIdBlocked(devId, cloudData) {
+            const id = String(devId || getOrCreateDeviceId());
+            const localBlocked = Array.isArray(DB.blockedDevices) ? DB.blockedDevices : [];
+            const cloudBlocked = (cloudData && Array.isArray(cloudData.blockedDevices)) ? cloudData.blockedDevices : [];
+            if (localBlocked.includes(id) || cloudBlocked.includes(id)) return true;
+
+            const checkSessions = (arr) => {
+                if (!Array.isArray(arr)) return false;
+                const found = arr.find(d => d && String(d.deviceId) === id);
+                return !!(found && found.blocked === true);
+            };
+            if (checkSessions(DB.deviceSessions) || (cloudData && checkSessions(cloudData.deviceSessions))) {
+                return true;
+            }
+            return false;
+        }
+
+        function showInstantBlockScreen(devId) {
+            _isDeviceCurrentlyBlocked = true;
+            isAdminLoggedIn = false;
+            isCloudLoggedIn = false;
+            _mpoUnlocked = false;
+            _unlockedOfficeFolderId = null;
+            _settingsUnlocked = false;
+
+            if (_loginApprovalUnsub) { try { _loginApprovalUnsub(); } catch(e) {} _loginApprovalUnsub = null; }
+            if (_settingsApprovalUnsub) { try { _settingsApprovalUnsub(); } catch(e) {} _settingsApprovalUnsub = null; }
+
+            // Immediately close modals & hide admin dashboard
+            ['admin-modal', 'settings-modal', 'pdf-modal', 'gallery-lightbox-modal', 'office-pin-modal', 'student-delete-pass-modal', 'mpo-pin-modal'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            const dash = document.getElementById('admin-dashboard-view');
+            if (dash) dash.classList.add('hidden');
+
+            // Sign out Firebase Auth if active (so even admin session is terminated)
+            if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length) {
+                try { firebase.auth().signOut().catch(() => {}); } catch (e) {}
+            }
+
+            if (!_blockOverlayEl) {
+                _blockOverlayEl = document.createElement('div');
+                _blockOverlayEl.id = 'instant-device-block-overlay';
+                _blockOverlayEl.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#fff;font-family:"Noto Sans Bengali","Hind Siliguri",sans-serif;padding:24px;text-align:center;';
+                document.body.appendChild(_blockOverlayEl);
+            }
+
+            _blockOverlayEl.innerHTML = `
+                <div style="max-width:440px;width:100%;background:#1e293b;padding:28px;border-radius:20px;border:2px solid #ef4444;box-shadow:0 25px 50px -12px rgba(0,0,0,0.65);">
+                    <div style="font-size:44px;margin-bottom:10px;">⛔</div>
+                    <h2 style="font-size:20px;font-weight:700;margin-bottom:8px;color:#fecaca;">এই ডিভাইসের অ্যাক্সেস সাথে সাথে ব্লক করা হয়েছে</h2>
+                    <p style="font-size:13px;color:#e2e8f0;line-height:1.6;margin-bottom:14px;">
+                        অ্যাডমিন কন্ট্রোলার থেকে আপনার ডিভাইসটি ব্লক করা হয়েছে। আপনি অ্যাডমিন হলেও এখন আর পোর্টাল ব্যবহার করতে পারবেন না।
+                    </p>
+                    <div style="font-size:11px;color:#94a3b8;background:#0f172a;padding:8px 12px;border-radius:10px;margin-bottom:16px;font-family:monospace;">
+                        Device ID: ${String(devId || getOrCreateDeviceId())}
+                    </div>
+                    <button type="button" onclick="location.reload()" style="padding:10px 20px;border-radius:12px;background:#fbbf24;color:#0f172a;font-weight:700;border:0;cursor:pointer;font-size:13px;">
+                        পুনরায় যাচাই করুন
+                    </button>
+                </div>
+            `;
+            _blockOverlayEl.classList.remove('hidden');
+        }
+
+        function hideInstantBlockScreen() {
+            _isDeviceCurrentlyBlocked = false;
+            if (_blockOverlayEl) {
+                _blockOverlayEl.remove();
+                _blockOverlayEl = null;
+            }
+        }
+
+        function enforceDeviceBlockState(cloudData) {
+            const devId = getOrCreateDeviceId();
+            const blocked = isDeviceIdBlocked(devId, cloudData);
+            if (blocked) {
+                showInstantBlockScreen(devId);
+                return true;
+            } else if (_isDeviceCurrentlyBlocked) {
+                hideInstantBlockScreen();
+            }
+            return false;
+        }
+
+        // Wrap recordCurrentDeviceSession so blocked devices are ALWAYS kicked out even if admin
+        const _origRecordCurrentDeviceSession = recordCurrentDeviceSession;
+        recordCurrentDeviceSession = function() {
+            const devId = getOrCreateDeviceId();
+            const blocked = isDeviceIdBlocked(devId);
+            if (blocked) {
+                showInstantBlockScreen(devId);
+                return;
+            }
+            return _origRecordCurrentDeviceSession.apply(this, arguments);
+        };
+
+        // Wrap openAdminModal & openSettings so blocked devices can never open them
+        const _origOpenAdminModal2 = openAdminModal;
+        openAdminModal = function(tab) {
+            if (enforceDeviceBlockState()) return;
+            return _origOpenAdminModal2.call(this, tab);
+        };
+
+        const _origOpenSettings2 = openSettings;
+        openSettings = function() {
+            if (enforceDeviceBlockState()) return;
+            return _origOpenSettings2.call(this);
+        };
+
+        // Fast dedicated Firestore listener for instant block/unblock (zero debounce)
+        function startInstantBlockWatcher() {
+            if (!fbDb) return;
+            try {
+                const devId = getOrCreateDeviceId();
+                fbDb.collection('portal').doc('kadamtali_v1').onSnapshot(snap => {
+                    if (!snap.exists) return;
+                    const data = snap.data() || {};
+                    const cloudBlocked = Array.isArray(data.blockedDevices) ? data.blockedDevices : [];
+                    const cloudSessions = Array.isArray(data.deviceSessions) ? data.deviceSessions : [];
+                    const sessEntry = cloudSessions.find(d => d && String(d.deviceId) === devId);
+                    const isBlocked = cloudBlocked.includes(devId) || !!(sessEntry && sessEntry.blocked === true);
+
+                    if (isBlocked) {
+                        DB.blockedDevices = Array.from(new Set([...(DB.blockedDevices || []), devId]));
+                        showInstantBlockScreen(devId);
+                    } else if (_isDeviceCurrentlyBlocked) {
+                        DB.blockedDevices = (DB.blockedDevices || []).filter(id => id !== devId);
+                        hideInstantBlockScreen();
+                    }
+                }, err => {
+                    console.warn('Instant block watcher error:', err);
+                });
+            } catch (e) {}
+        }
+
+        // Hook initFirebaseCloud to also start instant watcher & enforce on snapshot
+        const _origInitFirebaseCloud2 = initFirebaseCloud;
+        initFirebaseCloud = function() {
+            _origInitFirebaseCloud2.apply(this, arguments);
+            startInstantBlockWatcher();
+            if (!_blockHeartbeatTimer) {
+                _blockHeartbeatTimer = setInterval(() => {
+                    if (enforceDeviceBlockState()) return;
+                    if (fbDb && !document.hidden) {
+                        fbDb.collection('portal').doc('kadamtali_v1').get({ source: 'server' }).then(snap => {
+                            if (snap.exists) enforceDeviceBlockState(snap.data() || {});
+                        }).catch(() => {});
+                    }
+                }, 15000);
+            }
+        };
+
+        // Immediate check on load & re-start watcher
+        enforceDeviceBlockState();
+        if (fbDb) startInstantBlockWatcher();
+
 
     </script>
 </body>

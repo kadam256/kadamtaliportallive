@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>কদমতলী উচ্চ বিদ্যালয় — অফিসিয়াল ওয়েবসাইট ও ফলাফল পোর্টাল</title>
+    <title>কদমতলী উচ্চ বিদ্যালয় — অফিসিয়াল ওয়েবসাইট ও ফলাফল পোর্টাল (v5.3)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2295,6 +2295,34 @@ function getSavedFirebaseConfig() {
                 : 'px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-300/40 text-amber-200 font-semibold';
         }
 
+        
+        function forceLogoutDueToAllAllowOff(reasonText) {
+            try {
+                isAdminLoggedIn = false;
+                isCloudLoggedIn = false;
+                sessionStorage.removeItem('KADAMTALI_SESSION_APPROVED_V1');
+                if (_loginApprovalUnsub) { _loginApprovalUnsub(); _loginApprovalUnsub = null; }
+                const waitBox = document.getElementById('admin-approval-wait-box');
+                const loginBox = document.getElementById('cloud-login-box');
+                if (waitBox) waitBox.classList.add('hidden');
+                if (loginBox) loginBox.classList.remove('hidden');
+                const modal = document.getElementById('admin-modal');
+                if (modal) modal.classList.add('hidden');
+                const dash = document.getElementById('admin-dashboard-view');
+                const loginV = document.getElementById('admin-login-view');
+                if (dash) dash.classList.add('hidden');
+                if (loginV) loginV.classList.remove('hidden');
+                if (typeof updateGalleryAuthUI === 'function') updateGalleryAuthUI();
+                if (typeof renderGallery === 'function') renderGallery();
+                if (fbAuth && fbAuth.currentUser) {
+                    fbAuth.signOut().catch(() => {});
+                }
+                if (typeof showToast === 'function') {
+                    showToast(reasonText || 'অল অ্যালাও বন্ধ করা হয়েছে — পুনরায় লগইন করুন।', 'error');
+                }
+            } catch (e) {}
+        }
+    
         function initFirebaseCloud() {
             const cfg = getSavedFirebaseConfig();
             if (!cfg || !window.firebase) {
@@ -2369,6 +2397,20 @@ function getSavedFirebaseConfig() {
                             DB.notices = (Array.isArray(cloudData.notices) && cloudData.notices.length) ? cloudData.notices : (DB.notices || []);
                             DB.staff = (Array.isArray(cloudData.staff) && cloudData.staff.length) ? cloudData.staff : (DB.staff || []);
                             try { if (DB && 'pin' in DB) delete DB.pin; localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); } catch (e) {}
+                            // Enforce All-Allow OFF auto-logout across other devices
+                            try {
+                                const revEpoch = Number(cloudData.forceLogoutEpoch || 0);
+                                const allAllowNow = cloudData.allAllowLogin;
+                                const ackKey = 'KADAMTALI_LAST_REVOKED_EPOCH_V1';
+                                const lastAck = Number(localStorage.getItem(ackKey) || 0);
+                                if (allAllowNow === false && (revEpoch > lastAck || cloudData.requireFreshLogin === true)) {
+                                    if (revEpoch > 0) localStorage.setItem(ackKey, String(revEpoch));
+                                    if (isAdminLoggedIn || isCloudLoggedIn || (fbAuth && fbAuth.currentUser)) {
+                                        forceLogoutDueToAllAllowOff('অ্যাডমিন কন্ট্রোলার থেকে অল অ্যালাও বন্ধ করা হয়েছে — পুনরায় রুম পাসওয়ার্ড ও লগইন দিন।');
+                                    }
+                                }
+                            } catch (e) {}
+
                             const navN = document.getElementById('nav-school-name');
                             const heroN = document.getElementById('hero-school-name');
                             if (navN) navN.textContent = DB.schoolName || 'কদমতলী উচ্চ বিদ্যালয়';
@@ -2498,7 +2540,16 @@ function getSavedFirebaseConfig() {
             if (!email || !pass) return;
             fbAuth.signInWithEmailAndPassword(email, pass)
                 .then(() => {
-                    requestAdminLoginApproval(email);
+                    if (!fbDb) return;
+                    fbDb.collection('portal').doc('kadamtali_v1').get().then(snap => {
+                        const d = snap.exists ? (snap.data() || {}) : {};
+                        if (d.allAllowLogin === true && d.requireFreshLogin !== true) {
+                            showAdminDashboard(pendingAdminTab || 'marks');
+                            showToast('অল অ্যালাও চালু আছে — লগইন সফল ✅');
+                        } else {
+                            requestAdminLoginApproval(email);
+                        }
+                    }).catch(() => requestAdminLoginApproval(email));
                 })
                 .catch(err => {
                     errEl.textContent = 'লগইন ব্যর্থ: ' + (err.message || 'ইমেইল/পাসওয়ার্ড যাচাই করুন');

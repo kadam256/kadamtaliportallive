@@ -1103,6 +1103,46 @@
     </div>
 
 
+    <!-- STUDENT DELETE PASSWORD MODAL -->
+    <div id="student-delete-pass-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="bg-rose-800 text-white px-5 py-3.5 flex items-center justify-between">
+                <div id="student-delete-modal-title" class="font-bold text-sm">🔐 ফলাফল মুছতে পিন যাচাই</div>
+                <button type="button" onclick="closeStudentDeleteModal()" class="w-8 h-8 rounded-full bg-white/15 font-bold cursor-pointer">✕</button>
+            </div>
+            <div class="p-5 space-y-3">
+                <div id="student-delete-target-info" class="text-xs font-bold text-rose-950 bg-rose-50 border border-rose-200 rounded-xl p-3"></div>
+
+                <!-- Verify Mode -->
+                <form id="student-delete-verify-form" onsubmit="submitStudentDeletePassword(event)" class="space-y-3">
+                    <p class="text-xs text-slate-600">শিক্ষার্থীর নাম ও নম্বর স্থায়ীভাবে মুছে ফেলতে আপনার সেট করা পিন দিন।</p>
+                    <input id="student-delete-pass-input" type="password" inputmode="numeric" required placeholder="আপনার পিন লিখুন" class="w-full px-3.5 py-2.5 rounded-xl border text-sm text-center font-bold tracking-widest">
+                    <div id="student-delete-pass-error" class="hidden text-xs font-bold text-rose-600 text-center">ভুল পিন!</div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeStudentDeleteModal()" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs cursor-pointer">বাতিল</button>
+                        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs cursor-pointer">🗑️ নিশ্চিত করে মুছুন</button>
+                    </div>
+                    <div class="pt-2 border-t border-slate-200 text-center">
+                        <button type="button" onclick="switchStudentDeleteModalMode('change')" class="text-xs font-bold text-emerald-800 hover:text-emerald-950 underline cursor-pointer">🔑 পিন পরিবর্তন করুন / নতুন পিন সেট করুন</button>
+                    </div>
+                </form>
+
+                <!-- Setup / Change PIN Mode -->
+                <form id="student-delete-setup-form" onsubmit="saveNewStudentDeletePin(event)" class="hidden space-y-3">
+                    <p id="student-delete-setup-desc" class="text-xs text-slate-600">নতুন একটি পিন সেট করুন (কমপক্ষে ৪ ডিজিট)।</p>
+                    <input id="student-delete-old-pin-input" type="password" inputmode="numeric" placeholder="বর্তমান পিন লিখুন" class="hidden w-full px-3.5 py-2.5 rounded-xl border text-sm text-center font-bold tracking-widest">
+                    <input id="student-delete-new-pin-input" type="password" inputmode="numeric" minlength="4" maxlength="12" required placeholder="নতুন পিন লিখুন (৪+ ডিজিট)" class="w-full px-3.5 py-2.5 rounded-xl border text-sm text-center font-bold tracking-widest">
+                    <input id="student-delete-confirm-pin-input" type="password" inputmode="numeric" minlength="4" maxlength="12" required placeholder="নতুন পিন পুনরায় লিখুন" class="w-full px-3.5 py-2.5 rounded-xl border text-sm text-center font-bold tracking-widest">
+                    <div id="student-delete-setup-error" class="hidden text-xs font-bold text-rose-600 text-center"></div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="cancelStudentDeleteSetup()" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs cursor-pointer">ফিরে যান</button>
+                        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs cursor-pointer">💾 পিন সংরক্ষণ করুন</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- MPO PIN MODAL -->
     <div id="mpo-pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
@@ -1539,18 +1579,109 @@
         function addCustomSubject() { const name = document.getElementById('custom-sub-name').value.trim(); const full = Number(document.getElementById('custom-sub-full').value || 100); if (!name) return; DB.subjects.push({ name, full }); persistDB(); renderSubjectsManager(); document.getElementById('custom-sub-name').value = ''; showToast(`${name} যুক্ত হয়েছে!`); }
         function removeSubject(i) { DB.subjects.splice(i, 1); persistDB(); renderSubjectsManager(); }
         function getEntryKey() { return `${document.getElementById('entry-year').value}|${document.getElementById('entry-class').value}|${document.getElementById('entry-group').value}|${document.getElementById('entry-exam').value}|${document.getElementById('entry-roll').value.trim()}`; }
-                function performStudentDelete(key) {
-            const stu = DB.students && DB.students[key];
-            if (!stu) { showToast('রেকর্ডটি পাওয়া যায়নি।', 'error'); return; }
-            const label = `${stu.name || 'নামহীন'} (রোল ${stu.roll}, ${stu.class} শ্রেণি, ${stu.exam}, ${stu.year || '2026'})`;
-            if (!confirm(`${label}-এর নাম ও সব নম্বর স্থায়ীভাবে মুছে ফেলতে চান?`)) return;
+        const STUDENT_DEL_PASS_KEY = 'KADAMTALI_STUDENT_DEL_PASS_HASH_V1';
+        let _pendingDeleteAction = null;
 
+        function getStudentDeletePassHash() {
+            return localStorage.getItem(STUDENT_DEL_PASS_KEY) || '';
+        }
+
+        function switchStudentDeleteModalMode(mode) {
+            const titleEl = document.getElementById('student-delete-modal-title');
+            const verifyForm = document.getElementById('student-delete-verify-form');
+            const setupForm = document.getElementById('student-delete-setup-form');
+            const oldPinInp = document.getElementById('student-delete-old-pin-input');
+            const newPinInp = document.getElementById('student-delete-new-pin-input');
+            const confPinInp = document.getElementById('student-delete-confirm-pin-input');
+            const setupDesc = document.getElementById('student-delete-setup-desc');
+            const setupErr = document.getElementById('student-delete-setup-error');
+            const verifyErr = document.getElementById('student-delete-pass-error');
+            if (setupErr) setupErr.classList.add('hidden');
+            if (verifyErr) verifyErr.classList.add('hidden');
+
+            const hasPin = !!getStudentDeletePassHash();
+            const label = (_pendingDeleteAction && _pendingDeleteAction.label) || 'তথ্য';
+            if (mode === 'change' || mode === 'setup') {
+                if (verifyForm) verifyForm.classList.add('hidden');
+                if (setupForm) setupForm.classList.remove('hidden');
+                if (oldPinInp) {
+                    oldPinInp.value = '';
+                    oldPinInp.classList.toggle('hidden', !hasPin);
+                    oldPinInp.required = hasPin;
+                }
+                if (newPinInp) newPinInp.value = '';
+                if (confPinInp) confPinInp.value = '';
+                if (titleEl) titleEl.textContent = hasPin ? '🔑 ডিলিট পিন পরিবর্তন করুন' : '🆕 নতুন ডিলিট পিন সেট করুন';
+                if (setupDesc) setupDesc.textContent = hasPin
+                    ? 'নতুন পিন সেট করতে বর্তমান পিন এবং নতুন পিন লিখুন।'
+                    : `এখনো কোনো ডিলিট পিন সেট করা নেই। ${label} নিরাপদে মুছতে নতুন পিন তৈরি করুন।`;
+                const targetInp = hasPin ? oldPinInp : newPinInp;
+                if (targetInp) targetInp.focus();
+            } else {
+                if (setupForm) setupForm.classList.add('hidden');
+                if (verifyForm) verifyForm.classList.remove('hidden');
+                if (titleEl) titleEl.textContent = `🔐 ${label} মুছতে পিন যাচাই`;
+                const inp = document.getElementById('student-delete-pass-input');
+                if (inp) { inp.value = ''; inp.focus(); }
+            }
+        }
+
+        function cancelStudentDeleteSetup() {
+            if (getStudentDeletePassHash()) {
+                switchStudentDeleteModalMode('verify');
+            } else {
+                closeStudentDeleteModal();
+            }
+        }
+
+        function saveNewStudentDeletePin(e) {
+            e.preventDefault();
+            const hasPin = !!getStudentDeletePassHash();
+            const oldPin = (document.getElementById('student-delete-old-pin-input')?.value || '').trim();
+            const newPin = (document.getElementById('student-delete-new-pin-input')?.value || '').trim();
+            const confPin = (document.getElementById('student-delete-confirm-pin-input')?.value || '').trim();
+            const errEl = document.getElementById('student-delete-setup-error');
+
+            if (hasPin && hashPin(oldPin) !== getStudentDeletePassHash()) {
+                if (errEl) { errEl.textContent = 'বর্তমান পিনটি সঠিক নয়!'; errEl.classList.remove('hidden'); }
+                return;
+            }
+            if (newPin.length < 4) {
+                if (errEl) { errEl.textContent = 'নতুন পিন কমপক্ষে ৪ ডিজিটের হতে হবে!'; errEl.classList.remove('hidden'); }
+                return;
+            }
+            if (newPin !== confPin) {
+                if (errEl) { errEl.textContent = 'নতুন পিন ও নিশ্চিতকরণ পিন মিলছে না!'; errEl.classList.remove('hidden'); }
+                return;
+            }
+            localStorage.setItem(STUDENT_DEL_PASS_KEY, hashPin(newPin));
+            showToast('নতুন ডিলিট পিন সফলভাবে সংরক্ষিত হয়েছে!');
+            switchStudentDeleteModalMode('verify');
+        }
+
+        function closeStudentDeleteModal() {
+            _pendingDeleteAction = null;
+            const modal = document.getElementById('student-delete-pass-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function openProtectedDeleteModal(actionObj) {
+            _pendingDeleteAction = actionObj;
+            const infoEl = document.getElementById('student-delete-target-info');
+            if (infoEl) infoEl.textContent = actionObj.infoText || 'রেকর্ডটি স্থায়ীভাবে মুছে ফেলা হবে।';
+            const modal = document.getElementById('student-delete-pass-modal');
+            if (modal) modal.classList.remove('hidden');
+            switchStudentDeleteModalMode(getStudentDeletePassHash() ? 'verify' : 'setup');
+        }
+
+        function executeStudentDeleteConfirmed(key) {
+            if (!DB.students || !DB.students[key]) { showToast('রেকর্ডটি পাওয়া যায়নি।', 'error'); return; }
             delete DB.students[key];
             _pendingDeletedStudentKeys.add(key);
 
             try {
                 if (DB && 'pin' in DB) delete DB.pin;
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.assign({}, DB, { gallery: [] })));
             } catch (e) {}
 
             persistDB();
@@ -1565,6 +1696,40 @@
             renderAdminStudentsList();
             renderClassSheet();
             showToast('শিক্ষার্থীর তথ্য ও নম্বর স্থায়ীভাবে মুছে ফেলা হয়েছে!');
+        }
+
+        function submitStudentDeletePassword(e) {
+            e.preventDefault();
+            const act = _pendingDeleteAction;
+            const inp = document.getElementById('student-delete-pass-input');
+            const errEl = document.getElementById('student-delete-pass-error');
+            const pass = (inp && inp.value || '').trim();
+            if (!act || !pass) return;
+
+            const savedHash = getStudentDeletePassHash();
+            const valid = !!savedHash && (hashPin(pass) === savedHash);
+
+            if (!valid) {
+                if (errEl) {
+                    errEl.textContent = 'ভুল পিন! মুছে ফেলা হয়নি।';
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
+
+            closeStudentDeleteModal();
+            if (typeof act.onConfirm === 'function') act.onConfirm();
+        }
+
+        function performStudentDelete(key) {
+            const stu = DB.students && DB.students[key];
+            if (!stu) { showToast('রেকর্ডটি পাওয়া যায়নি।', 'error'); return; }
+            openProtectedDeleteModal({
+                type: 'student',
+                label: 'ফলাফল',
+                infoText: `${stu.name || 'নামহীন'} • রোল ${stu.roll} • ${stu.class} শ্রেণি • ${stu.exam} (${stu.year || '2026'})`,
+                onConfirm: () => executeStudentDeleteConfirmed(key)
+            });
         }
         function deleteStudentByKey(key) {
             performStudentDelete(key);
@@ -1642,7 +1807,21 @@
             }
             renderNoticeTicker();
         }
-        function deleteNotice(id) { DB.notices = DB.notices.filter(n => n.id !== id); persistDB(); renderNotices(); }
+        function deleteNotice(id) {
+            const n = (DB.notices || []).find(item => String(item.id) === String(id));
+            if (!n) return;
+            openProtectedDeleteModal({
+                type: 'notice',
+                label: 'নোটিশ',
+                infoText: `📢 নোটিশ: ${n.title || 'শিরোনামহীন'} (${n.date || ''})`,
+                onConfirm: () => {
+                    DB.notices = (DB.notices || []).filter(item => String(item.id) !== String(id));
+                    persistDB();
+                    renderNotices();
+                    showToast('নোটিশ মুছে ফেলা হয়েছে!');
+                }
+            });
+        }
         let pendingStaffPhoto = '';
         function compressImageDataUrl(file, maxSize = 240, quality = 0.78, cb) {
             const reader = new FileReader();
@@ -1704,7 +1883,21 @@
             pendingStaffPhoto = '';
             showToast('শিক্ষক/কর্মচারীর তথ্য ও ছবি সংরক্ষিত হয়েছে!');
         }
-        function deleteStaff(id) { DB.staff = DB.staff.filter(s => s.id !== id); persistDB(); renderStaff(); }
+        function deleteStaff(id) {
+            const s = (DB.staff || []).find(item => String(item.id) === String(id));
+            if (!s) return;
+            openProtectedDeleteModal({
+                type: 'staff',
+                label: 'শিক্ষকের তথ্য',
+                infoText: `👨‍🏫 শিক্ষক: ${s.name || 'নামহীন'} (${s.role || ''})`,
+                onConfirm: () => {
+                    DB.staff = (DB.staff || []).filter(item => String(item.id) !== String(id));
+                    persistDB();
+                    renderStaff();
+                    showToast('শিক্ষকের তথ্য মুছে ফেলা হয়েছে!');
+                }
+            });
+        }
         function renderStaff() {
             const pubEl = document.getElementById('public-staff-list');
             const admEl = document.getElementById('admin-staff-list');
@@ -1824,11 +2017,21 @@
                 openAdminModal('gallery');
                 return;
             }
-            DB.gallery = (DB.gallery || []).filter(g => String(g.id) !== String(id));
-            deleteGalleryItemFromIndexedDB(id);
-            deleteGalleryItemFromCloud(id);
-            persistDB(); renderGallery();
-            showToast('ছবি মুছে ফেলা হয়েছে!');
+            const g = (DB.gallery || []).find(item => String(item.id) === String(id));
+            if (!g) return;
+            openProtectedDeleteModal({
+                type: 'gallery',
+                label: 'গ্যালারির ছবি',
+                infoText: `🖼️ ছবি: ${g.title || 'ছবি'} (${g.category || ''})`,
+                onConfirm: () => {
+                    DB.gallery = (DB.gallery || []).filter(item => String(item.id) !== String(id));
+                    deleteGalleryItemFromIndexedDB(id);
+                    deleteGalleryItemFromCloud(id);
+                    persistDB();
+                    renderGallery();
+                    showToast('ছবি মুছে ফেলা হয়েছে!');
+                }
+            });
         }
 
         function renderGallery() {
@@ -2018,11 +2221,98 @@ function getSavedFirebaseConfig() {
             }
         }
 
+        let _loginApprovalUnsub = null;
+
+        function cancelLoginApprovalWait() {
+            if (_loginApprovalUnsub) { _loginApprovalUnsub(); _loginApprovalUnsub = null; }
+            const waitBox = document.getElementById('admin-approval-wait-box');
+            const loginBox = document.getElementById('cloud-login-box');
+            if (waitBox) waitBox.classList.add('hidden');
+            if (loginBox) loginBox.classList.remove('hidden');
+            if (fbAuth) fbAuth.signOut().catch(() => {});
+        }
+
+        function requestAdminLoginApproval(email) {
+            const errEl = document.getElementById('admin-login-error');
+            const loginBox = document.getElementById('cloud-login-box');
+            let waitBox = document.getElementById('admin-approval-wait-box');
+            if (!waitBox) {
+                waitBox = document.createElement('div');
+                waitBox.id = 'admin-approval-wait-box';
+                waitBox.className = 'bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 text-center space-y-3';
+                waitBox.innerHTML = `
+                    <div class="text-3xl animate-pulse">⏳</div>
+                    <div class="font-bold text-emerald-950 text-sm">অ্যাডমিনের অনুমোদনের অপেক্ষায়...</div>
+                    <p class="text-xs text-slate-600">আপনার লগইন রিকোয়েস্টটি অ্যাডমিনের মোবাইল অ্যাপে পাঠানো হয়েছে। তিনি অনুমোদন (Approve) দিলেই ড্যাশবোর্ড খুলে যাবে।</p>
+                    <div id="approval-req-email" class="text-xs font-mono font-bold text-emerald-800 bg-white px-3 py-1.5 rounded-lg border"></div>
+                    <button type="button" onclick="cancelLoginApprovalWait()" class="px-4 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold cursor-pointer">বাতিল করুন</button>
+                `;
+                if (loginBox && loginBox.parentNode) loginBox.parentNode.insertBefore(waitBox, loginBox.nextSibling);
+            }
+            const reqEmailEl = document.getElementById('approval-req-email');
+            if (reqEmailEl) reqEmailEl.textContent = email;
+            if (loginBox) loginBox.classList.add('hidden');
+            waitBox.classList.remove('hidden');
+            if (errEl) errEl.classList.add('hidden');
+
+            const devId = (typeof getOrCreateDeviceId === 'function') ? getOrCreateDeviceId() : 'dev_unknown';
+            const devLabel = (typeof detectDeviceLabel === 'function') ? detectDeviceLabel() : 'Web Device';
+            const reqId = 'req_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            const reqRef = fbDb.collection('portal').doc('kadamtali_v1').collection('login_requests').doc(reqId);
+
+            reqRef.set({
+                id: reqId,
+                email: email,
+                deviceId: devId,
+                deviceLabel: devLabel,
+                status: 'pending',
+                requestedAt: new Date().toISOString()
+            }).then(() => {
+                if (_loginApprovalUnsub) _loginApprovalUnsub();
+                _loginApprovalUnsub = reqRef.onSnapshot(snap => {
+                    if (!snap.exists) return;
+                    const data = snap.data() || {};
+                    if (data.status === 'approved') {
+                        if (_loginApprovalUnsub) { _loginApprovalUnsub(); _loginApprovalUnsub = null; }
+                        waitBox.classList.add('hidden');
+                        if (loginBox) loginBox.classList.remove('hidden');
+                        isAdminLoggedIn = true;
+                        isCloudLoggedIn = true;
+                        document.getElementById('admin-login-view').classList.add('hidden');
+                        document.getElementById('admin-dashboard-view').classList.remove('hidden');
+                        updateGalleryAuthUI();
+                        renderGallery();
+                        switchAdminTab(pendingAdminTab || 'marks');
+                        showToast('অ্যাডমিন অনুমোদন করেছেন! লগইন সফল ✅');
+                        reqRef.delete().catch(() => {});
+                    } else if (data.status === 'rejected') {
+                        if (_loginApprovalUnsub) { _loginApprovalUnsub(); _loginApprovalUnsub = null; }
+                        waitBox.classList.add('hidden');
+                        if (loginBox) loginBox.classList.remove('hidden');
+                        if (fbAuth) fbAuth.signOut().catch(() => {});
+                        if (errEl) {
+                            errEl.textContent = '❌ অ্যাডমিন আপনার লগইন অনুরোধটি বাতিল করেছেন।';
+                            errEl.classList.remove('hidden');
+                        }
+                        showToast('লগইন অনুরোধ বাতিল করা হয়েছে।', 'error');
+                        reqRef.delete().catch(() => {});
+                    }
+                });
+            }).catch(err => {
+                waitBox.classList.add('hidden');
+                if (loginBox) loginBox.classList.remove('hidden');
+                if (errEl) {
+                    errEl.textContent = 'অনুমোদন রিকোয়েস্ট পাঠানো যায়নি: ' + (err.message || 'Rules চেক করুন');
+                    errEl.classList.remove('hidden');
+                }
+            });
+        }
+
         function loginWithFirebaseEmail() {
             const errEl = document.getElementById('admin-login-error');
             errEl.classList.add('hidden');
-            if (!fbAuth) {
-                errEl.textContent = 'আগে সেটিংস থেকে Firebase Config বসান অথবা PIN ব্যবহার করুন।';
+            if (!fbAuth || !fbDb) {
+                errEl.textContent = 'আগে সেটিংস থেকে Firebase Config বসান।';
                 errEl.classList.remove('hidden');
                 return;
             }
@@ -2031,14 +2321,7 @@ function getSavedFirebaseConfig() {
             if (!email || !pass) return;
             fbAuth.signInWithEmailAndPassword(email, pass)
                 .then(() => {
-                    isAdminLoggedIn = true;
-                    isCloudLoggedIn = true;
-                    document.getElementById('admin-login-view').classList.add('hidden');
-                    document.getElementById('admin-dashboard-view').classList.remove('hidden');
-                    updateGalleryAuthUI();
-                    renderGallery();
-                    switchAdminTab(pendingAdminTab || 'marks');
-                    showToast('ক্লাউড শিক্ষক লগইন সফল!');
+                    requestAdminLoginApproval(email);
                 })
                 .catch(err => {
                     errEl.textContent = 'লগইন ব্যর্থ: ' + (err.message || 'ইমেইল/পাসওয়ার্ড যাচাই করুন');

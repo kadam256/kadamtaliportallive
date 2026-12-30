@@ -2324,6 +2324,7 @@ function getSavedFirebaseConfig() {
                     .then(() => updateCloudBadge('🟢 লাইভ ক্লাউড চালু', 'live'))
                     .catch(() => {});
                 startCloudGalleryListener();
+                startCloudVaultListeners();
                 updateCloudBadge('🟢 লাইভ ক্লাউড চালু', 'live');
 
                 fbAuth.onAuthStateChanged(user => {
@@ -2339,6 +2340,7 @@ function getSavedFirebaseConfig() {
                         DB.gallery.filter(g => g && g.data && !_knownCloudGalleryIds.has(String(g.id))).forEach(g => {
                             saveGalleryItemToCloud(g);
                         });
+                        syncLocalVaultToCloud();
                     }
                 });
 
@@ -3330,14 +3332,21 @@ function getSavedFirebaseConfig() {
 
 
         // ============================================================
-        // MPO BILL SUBMIT & OFFICE FILES (PER-STAFF FOLDERS + PIN)
+        // MPO BILL SUBMIT & OFFICE FILES (PER-STAFF FOLDERS + PIN + CLOUD SYNC)
+        // Cross-device Firestore subcollection sync with chunking for large PDFs/files
         // ============================================================
         const OFFICE_IDB_NAME = 'KadamtaliOfficeVault_v1';
         const OFFICE_STORE_MPO = 'mpo_bills';
         const OFFICE_STORE_DOCS = 'office_docs';
+        const CLOUD_CHUNK_SIZE = 700000; // ~700KB per Firestore chunk (safely under 1MB doc limit)
         let _officeIdbPromise = null;
         let _unlockedOfficeFolderId = null;
         let _pendingPinFolderId = null;
+        let _cloudMpoUnsub = null;
+        let _cloudOfficeDocsUnsub = null;
+        let _knownCloudMpoIds = new Set();
+        let _knownCloudOfficeDocIds = new Set();
+        let _cloudVaultCache = { mpo_bills: {}, office_docs: {} };
 
         DB.mpoBills = Array.isArray(DB.mpoBills) ? DB.mpoBills : [];
         DB.officeFolders = Array.isArray(DB.officeFolders) ? DB.officeFolders : [];
@@ -3394,6 +3403,185 @@ function getSavedFirebaseConfig() {
             });
         }
 
+        // Helper: Save any MPO bill or Office Doc (even large PDFs > 1MB) to Firestore with automatic chunking
+        async function saveVaultRecordToCloud(collectionName, rec) {
+            if (!fbDb || !rec || !rec.id) return false;
+            try {
+                const docId = String(rec.id);
+                const docRef = fbDb.collection('portal').doc('kadamtali_v1').collection(collectionName).doc(docId);
+                const rawDataUrl = String(rec.dataUrl || '');
+                const meta = Object.assign({}, rec);
+                delete meta.dataUrl;
+
+                if (rawDataUrl.length <= CLOUD_CHUNK_SIZE) {
+                    meta.dataUrl = rawDataUrl;
+                    meta.chunkCount = 0;
+                    meta.hasCloudData = !!rawDataUrl;
+                    await docRef.set(meta);
+                } else {
+                    const chunks = [];
+                    for (let i = 0; i < rawDataUrl.length; i += CLOUD_CHUNK_SIZE) {
+                        chunks.push(rawDataUrl.slice(i, i + CLOUD_CHUNK_SIZE));
+                    }
+                    meta.dataUrl = '';
+                    meta.chunkCount = chunks.length;
+                    meta.hasCloudData = true;
+                    await docRef.set(meta);
+                    for (let i = 0; i < chunks.length; i++) {
+                        await docRef.collection('chunks').doc(String(i)).set({
+                            index: i,
+                            part: chunks[i]
+                        });
+                    }
+                }
+                if (collectionName === 'mpo_bills') _knownCloudMpoIds.add(docId);
+                else if (collectionName === 'office_docs') _knownCloudOfficeDocIds.add(docId);
+                _cloudVaultCache[collectionName][docId] = Object.assign({}, rec);
+                return true;
+            } catch (err) {
+                console.warn('Cloud vault save error (' + collectionName + '):', err);
+                showToast('ক্লাউডে ফাইল সেভ করতে সমস্যা হয়েছে (Firestore Rules বা নেটওয়ার্ক চেক করুন)।', 'error');
+                return false;
+            }
+        }
+
+        // Helper: Load full dataUrl of a record from Cloud (reconstructs chunks if chunkCount > 0)
+        async function fetchVaultDataUrlFromCloud(collectionName, id, localMeta) {
+            if (!fbDb || !id) return '';
+            const docId = String(id);
+            try {
+                const docRef = fbDb.collection('portal').doc('kadamtali_v1').collection(collectionName).doc(docId);
+                let data = localMeta;
+                if (!data || (data.dataUrl === undefined && !data.chunkCount)) {
+                    const snap = await docRef.get();
+                    if (!snap.exists) return '';
+                    data = snap.data() || {};
+                }
+                if (data.dataUrl) {
+                    const fullRec = Object.assign({}, data, { id: docId });
+                    putVaultRecord(collectionName === 'mpo_bills' ? OFFICE_STORE_MPO : OFFICE_STORE_DOCS, fullRec);
+                    _cloudVaultCache[collectionName][docId] = fullRec;
+                    return data.dataUrl;
+                }
+                const chunkCount = Number(data.chunkCount || 0);
+                if (chunkCount > 0) {
+                    const cSnap = await docRef.collection('chunks').orderBy('index').get();
+                    const parts = [];
+                    cSnap.forEach(cd => {
+                        const cData = cd.data() || {};
+                        if (typeof cData.part === 'string') parts.push(cData.part);
+                    });
+                    const joined = parts.join('');
+                    if (joined) {
+                        const fullRec = Object.assign({}, data, { id: docId, dataUrl: joined });
+                        putVaultRecord(collectionName === 'mpo_bills' ? OFFICE_STORE_MPO : OFFICE_STORE_DOCS, fullRec);
+                        _cloudVaultCache[collectionName][docId] = fullRec;
+                        return joined;
+                    }
+                }
+            } catch (err) {
+                console.warn('Cloud vault fetch error (' + collectionName + '):', err);
+            }
+            return '';
+        }
+
+        async function deleteVaultRecordFromCloud(collectionName, id) {
+            if (!fbDb || !id) return;
+            const docId = String(id);
+            try {
+                const docRef = fbDb.collection('portal').doc('kadamtali_v1').collection(collectionName).doc(docId);
+                // Clean up chunks if any
+                try {
+                    const cSnap = await docRef.collection('chunks').get();
+                    const batch = fbDb.batch();
+                    cSnap.forEach(cd => batch.delete(cd.ref));
+                    await batch.commit();
+                } catch (e) {}
+                await docRef.delete();
+                delete _cloudVaultCache[collectionName][docId];
+            } catch (err) {
+                console.warn('Cloud vault delete error:', err);
+            }
+        }
+
+        // Real-time listeners for MPO Bills & Office Docs across all devices
+        function startCloudVaultListeners() {
+            if (!fbDb) return;
+            if (!_cloudMpoUnsub) {
+                try {
+                    _cloudMpoUnsub = fbDb.collection('portal').doc('kadamtali_v1').collection('mpo_bills').onSnapshot(snap => {
+                        const currentIds = new Set();
+                        snap.forEach(d => {
+                            const data = d.data() || {};
+                            const docId = String(data.id || d.id);
+                            currentIds.add(docId);
+                            const rec = Object.assign({}, data, { id: docId });
+                            const existing = _cloudVaultCache.mpo_bills[docId];
+                            if (existing && existing.dataUrl && !rec.dataUrl) rec.dataUrl = existing.dataUrl;
+                            _cloudVaultCache.mpo_bills[docId] = rec;
+                            if (rec.dataUrl) putVaultRecord(OFFICE_STORE_MPO, rec);
+                        });
+                        // Sync deletions from other devices
+                        _knownCloudMpoIds.forEach(oldId => {
+                            if (!currentIds.has(oldId)) {
+                                delete _cloudVaultCache.mpo_bills[oldId];
+                                deleteVaultRecord(OFFICE_STORE_MPO, oldId);
+                                DB.mpoBills = (DB.mpoBills || []).filter(b => String(b.id) !== oldId);
+                            }
+                        });
+                        _knownCloudMpoIds = currentIds;
+                        renderMpoBills();
+                    }, err => console.warn('MPO cloud listener error:', err));
+                } catch (e) {}
+            }
+
+            if (!_cloudOfficeDocsUnsub) {
+                try {
+                    _cloudOfficeDocsUnsub = fbDb.collection('portal').doc('kadamtali_v1').collection('office_docs').onSnapshot(snap => {
+                        const currentIds = new Set();
+                        snap.forEach(d => {
+                            const data = d.data() || {};
+                            const docId = String(data.id || d.id);
+                            currentIds.add(docId);
+                            const rec = Object.assign({}, data, { id: docId });
+                            const existing = _cloudVaultCache.office_docs[docId];
+                            if (existing && existing.dataUrl && !rec.dataUrl) rec.dataUrl = existing.dataUrl;
+                            _cloudVaultCache.office_docs[docId] = rec;
+                            if (rec.dataUrl) putVaultRecord(OFFICE_STORE_DOCS, rec);
+                        });
+                        _knownCloudOfficeDocIds.forEach(oldId => {
+                            if (!currentIds.has(oldId)) {
+                                delete _cloudVaultCache.office_docs[oldId];
+                                deleteVaultRecord(OFFICE_STORE_DOCS, oldId);
+                            }
+                        });
+                        _knownCloudOfficeDocIds = currentIds;
+                        renderOfficeFolders();
+                        if (_unlockedOfficeFolderId) renderOfficeWorkspace();
+                    }, err => console.warn('Office docs cloud listener error:', err));
+                } catch (e) {}
+            }
+        }
+
+        // One-time push of any local-only vault files to Cloud after admin logs in
+        async function syncLocalVaultToCloud() {
+            if (!fbDb || !isCloudLoggedIn) return;
+            try {
+                const localMpo = await getAllVaultRecords(OFFICE_STORE_MPO);
+                for (const rec of localMpo) {
+                    if (rec && rec.id && rec.dataUrl && !_knownCloudMpoIds.has(String(rec.id))) {
+                        await saveVaultRecordToCloud('mpo_bills', rec);
+                    }
+                }
+                const localDocs = await getAllVaultRecords(OFFICE_STORE_DOCS);
+                for (const rec of localDocs) {
+                    if (rec && rec.id && rec.dataUrl && !_knownCloudOfficeDocIds.has(String(rec.id))) {
+                        await saveVaultRecordToCloud('office_docs', rec);
+                    }
+                }
+            } catch (e) {}
+        }
+
         function hashPin(pin) {
             const s = String(pin || '').trim();
             let h = 2166136261;
@@ -3411,7 +3599,7 @@ function getSavedFirebaseConfig() {
             const file = document.getElementById('mpo-pdf-input').files[0];
             if (!title || !file) { showToast('বিলের শিরোনাম ও PDF ফাইল দিন!', 'error'); return; }
             const reader = new FileReader();
-            reader.onload = ev => {
+            reader.onload = async ev => {
                 const rec = {
                     id: String(Date.now()),
                     title,
@@ -3423,11 +3611,15 @@ function getSavedFirebaseConfig() {
                 DB.mpoBills = DB.mpoBills || [];
                 DB.mpoBills.unshift({ id: rec.id, title: rec.title, month: rec.month, fileName: rec.fileName, uploadedAt: rec.uploadedAt });
                 putVaultRecord(OFFICE_STORE_MPO, rec);
+                _cloudVaultCache.mpo_bills[rec.id] = rec;
                 persistDB();
                 renderMpoBills();
+                showToast('এম্পিও বিলের PDF আপলোড হচ্ছে (ক্লাউডে সিঙ্ক হচ্ছে)...');
+                const ok = await saveVaultRecordToCloud('mpo_bills', rec);
                 document.getElementById('mpo-title-input').value = '';
                 document.getElementById('mpo-pdf-input').value = '';
-                showToast('এম্পিও বিলের PDF আপলোড হয়েছে!');
+                renderMpoBills();
+                if (ok) showToast('এম্পিও বিলের PDF ক্লাউড ও সকল ডিভাইসে সেভ হয়েছে!');
             };
             reader.readAsDataURL(file);
         }
@@ -3436,6 +3628,7 @@ function getSavedFirebaseConfig() {
         function executeDeleteMpoBill(id) {
             DB.mpoBills = (DB.mpoBills || []).filter(b => String(b.id) !== String(id));
             deleteVaultRecord(OFFICE_STORE_MPO, id);
+            deleteVaultRecordFromCloud('mpo_bills', id);
             persistDB();
             renderMpoBills();
             showToast('এম্পিও বিল মুছে ফেলা হয়েছে!');
@@ -3448,9 +3641,30 @@ function getSavedFirebaseConfig() {
 
         async function openMpoBillPdf(id) {
             const bills = await getAllVaultRecords(OFFICE_STORE_MPO);
-            const found = bills.find(b => String(b.id) === String(id));
-            if (!found || !found.dataUrl) { showToast('PDF ফাইলটি এই ডিভাইসে পাওয়া যায়নি।', 'error'); return; }
-            openPdfModal(found.title || found.fileName, found.dataUrl);
+            let found = bills.find(b => String(b.id) === String(id));
+            let dataUrl = (found && found.dataUrl) || (_cloudVaultCache.mpo_bills[String(id)] && _cloudVaultCache.mpo_bills[String(id)].dataUrl) || '';
+            if (!dataUrl && fbDb) {
+                showToast('ক্লাউড থেকে PDF লোড হচ্ছে...');
+                dataUrl = await fetchVaultDataUrlFromCloud('mpo_bills', id, _cloudVaultCache.mpo_bills[String(id)]);
+            }
+            const meta = found || _cloudVaultCache.mpo_bills[String(id)] || (DB.mpoBills || []).find(b => String(b.id) === String(id)) || {};
+            if (!dataUrl) { showToast('PDF ফাইলটি পাওয়া যায়নি।', 'error'); return; }
+            openPdfModal(meta.title || meta.fileName || 'MPO Bill PDF', dataUrl);
+        }
+
+        async function downloadMpoBillPdf(id, fileName) {
+            const bills = await getAllVaultRecords(OFFICE_STORE_MPO);
+            let found = bills.find(b => String(b.id) === String(id));
+            let dataUrl = (found && found.dataUrl) || (_cloudVaultCache.mpo_bills[String(id)] && _cloudVaultCache.mpo_bills[String(id)].dataUrl) || '';
+            if (!dataUrl && fbDb) {
+                showToast('ক্লাউড থেকে ডাউনলোডের জন্য প্রস্তুত হচ্ছে...');
+                dataUrl = await fetchVaultDataUrlFromCloud('mpo_bills', id, _cloudVaultCache.mpo_bills[String(id)]);
+            }
+            if (!dataUrl) { showToast('PDF ফাইলটি পাওয়া যায়নি।', 'error'); return; }
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = fileName || 'mpo-bill.pdf';
+            a.click();
         }
 
         async function renderMpoBills() {
@@ -3459,7 +3673,11 @@ function getSavedFirebaseConfig() {
             if (!el) return;
             const vaultBills = await getAllVaultRecords(OFFICE_STORE_MPO);
             const map = new Map();
-            (DB.mpoBills || []).forEach(b => map.set(String(b.id), b));
+            (DB.mpoBills || []).forEach(b => map.set(String(b.id), Object.assign({}, b)));
+            Object.values(_cloudVaultCache.mpo_bills || {}).forEach(b => {
+                if (!b || !b.id) return;
+                map.set(String(b.id), Object.assign({}, map.get(String(b.id)) || {}, b));
+            });
             vaultBills.forEach(b => map.set(String(b.id), Object.assign({}, map.get(String(b.id)) || {}, b)));
             const list = Array.from(map.values()).sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
             if (badge) badge.textContent = `মোট ${list.length}টি বিল`;
@@ -3467,20 +3685,24 @@ function getSavedFirebaseConfig() {
                 el.innerHTML = '<div class="col-span-full text-sm text-slate-500 border rounded-xl p-4 bg-slate-50">এখনো কোনো এম্পিও বিলের PDF আপলোড করা হয়নি।</div>';
                 return;
             }
-            el.innerHTML = list.map(b => `
+            el.innerHTML = list.map(b => {
+                const safeFile = String(b.fileName || 'mpo-bill.pdf').replace(/'/g, "\'");
+                const hasAny = !!(b.dataUrl || b.hasCloudData || _cloudVaultCache.mpo_bills[String(b.id)]);
+                return `
                 <div class="border rounded-2xl p-4 bg-slate-50 flex flex-col justify-between gap-3">
                     <div>
                         <div class="text-[11px] font-bold text-emerald-700">${b.month || ''} • আপলোড: ${b.uploadedAt || ''}</div>
-                        <div class="font-bold text-slate-900 mt-0.5">${b.title}</div>
+                        <div class="font-bold text-slate-900 mt-0.5">${b.title || ''}</div>
                         <div class="text-xs text-slate-500 truncate mt-1">📎 ${b.fileName || 'bill.pdf'}</div>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button type="button" onclick="openMpoBillPdf('${b.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold cursor-pointer">📄 PDF দেখুন</button>
-                        ${(b.dataUrl && (_mpoUnlocked || isAdminLoggedIn)) ? `<a href="${b.dataUrl}" download="${b.fileName || 'mpo-bill.pdf'}" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold">⬇️ ডাউনলোড</a>` : ''}
+                        ${(hasAny && (_mpoUnlocked || isAdminLoggedIn)) ? `<button type="button" onclick="downloadMpoBillPdf('${b.id}', '${safeFile}')" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold cursor-pointer">⬇️ ডাউনলোড</button>` : ''}
                         <button type="button" onclick="deleteMpoBill('${b.id}')" class="px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold cursor-pointer">🔒 মুছুন</button>
                     </div>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         }
 
         function createOfficeFolder(e) {
@@ -3552,12 +3774,21 @@ function getSavedFirebaseConfig() {
             showToast('ফোল্ডারের পিন পরিবর্তন হয়েছে!');
         }
 
-        function deleteOfficeFolder(folderId) {
+        async function deleteOfficeFolder(folderId) {
             const folder = (DB.officeFolders || []).find(f => String(f.id) === String(folderId));
             if (!folder) return;
             const pin = prompt(`"${folder.name}"-এর ফোল্ডার মুছতে পিন নম্বর দিন:`);
             if (!pin || hashPin(pin.trim()) !== folder.pinHash) { showToast('ভুল পিন! ফোল্ডার মোছা হয়নি।', 'error'); return; }
             DB.officeFolders = (DB.officeFolders || []).filter(f => String(f.id) !== String(folderId));
+            // Also delete documents inside this folder locally & in cloud
+            const localDocs = await getAllVaultRecords(OFFICE_STORE_DOCS);
+            localDocs.filter(d => String(d.folderId) === String(folderId)).forEach(d => {
+                deleteVaultRecord(OFFICE_STORE_DOCS, d.id);
+                deleteVaultRecordFromCloud('office_docs', d.id);
+            });
+            Object.values(_cloudVaultCache.office_docs || {}).filter(d => String(d.folderId) === String(folderId)).forEach(d => {
+                deleteVaultRecordFromCloud('office_docs', d.id);
+            });
             if (_unlockedOfficeFolderId === folderId) {
                 _unlockedOfficeFolderId = null;
                 document.getElementById('office-folder-workspace').classList.add('hidden');
@@ -3575,6 +3806,8 @@ function getSavedFirebaseConfig() {
             const files = Array.from(document.getElementById('office-doc-file').files || []);
             if (!files.length) return;
 
+            showToast(`${files.length}টি ডকুমেন্ট ক্লাউডে আপলোড হচ্ছে...`);
+            let cloudOkCount = 0;
             for (let i = 0; i < files.length; i++) {
                 const file = files[i];
                 const dataUrl = await new Promise(resolve => {
@@ -3594,16 +3827,20 @@ function getSavedFirebaseConfig() {
                     uploadedAt: new Date().toISOString().slice(0, 10)
                 };
                 putVaultRecord(OFFICE_STORE_DOCS, rec);
+                _cloudVaultCache.office_docs[rec.id] = rec;
+                const ok = await saveVaultRecordToCloud('office_docs', rec);
+                if (ok) cloudOkCount++;
             }
             document.getElementById('office-doc-title').value = '';
             document.getElementById('office-doc-file').value = '';
             renderOfficeWorkspace();
             renderOfficeFolders();
-            showToast(`${files.length}টি ডকুমেন্ট "${folder.name}"-এর ফোল্ডারে সেভ হয়েছে!`);
+            showToast(`${files.length}টি ডকুমেন্ট "${folder.name}"-এর ফোল্ডারে ও ক্লাউডে (${cloudOkCount}/${files.length}) সেভ হয়েছে!`);
         }
 
         async function deleteOfficeDoc(docId) {
             deleteVaultRecord(OFFICE_STORE_DOCS, docId);
+            await deleteVaultRecordFromCloud('office_docs', docId);
             renderOfficeWorkspace();
             renderOfficeFolders();
             showToast('ডকুমেন্ট মুছে ফেলা হয়েছে!');
@@ -3611,21 +3848,44 @@ function getSavedFirebaseConfig() {
 
         async function previewOfficeDoc(docId) {
             const docs = await getAllVaultRecords(OFFICE_STORE_DOCS);
-            const doc = docs.find(d => String(d.id) === String(docId));
-            if (!doc || !doc.dataUrl) { showToast('ডকুমেন্ট পাওয়া যায়নি।', 'error'); return; }
+            const localDoc = docs.find(d => String(d.id) === String(docId));
+            const cloudDoc = _cloudVaultCache.office_docs[String(docId)];
+            const doc = Object.assign({}, cloudDoc || {}, localDoc || {});
+            let dataUrl = (localDoc && localDoc.dataUrl) || (cloudDoc && cloudDoc.dataUrl) || '';
+            if (!dataUrl && fbDb) {
+                showToast('ক্লাউড থেকে ফাইল লোড হচ্ছে...');
+                dataUrl = await fetchVaultDataUrlFromCloud('office_docs', docId, cloudDoc);
+            }
+            if (!dataUrl) { showToast('ডকুমেন্ট পাওয়া যায়নি।', 'error'); return; }
             if (doc.kind === 'pdf') {
-                openPdfModal(doc.title, doc.dataUrl);
+                openPdfModal(doc.title, dataUrl);
             } else if (doc.kind === 'image') {
                 document.getElementById('lightbox-title').textContent = doc.title;
-                document.getElementById('lightbox-img').src = doc.dataUrl;
+                document.getElementById('lightbox-img').src = dataUrl;
                 document.getElementById('lightbox-meta').textContent = `ফাইল: ${doc.fileName} • ${doc.uploadedAt || ''}`;
                 document.getElementById('gallery-lightbox-modal').classList.remove('hidden');
             } else {
                 const a = document.createElement('a');
-                a.href = doc.dataUrl;
+                a.href = dataUrl;
                 a.download = doc.fileName || 'document';
                 a.click();
             }
+        }
+
+        async function downloadOfficeDoc(docId, fileName) {
+            const docs = await getAllVaultRecords(OFFICE_STORE_DOCS);
+            const localDoc = docs.find(d => String(d.id) === String(docId));
+            const cloudDoc = _cloudVaultCache.office_docs[String(docId)];
+            let dataUrl = (localDoc && localDoc.dataUrl) || (cloudDoc && cloudDoc.dataUrl) || '';
+            if (!dataUrl && fbDb) {
+                showToast('ক্লাউড থেকে ডাউনলোডের জন্য প্রস্তুত হচ্ছে...');
+                dataUrl = await fetchVaultDataUrlFromCloud('office_docs', docId, cloudDoc);
+            }
+            if (!dataUrl) { showToast('ডকুমেন্ট পাওয়া যায়নি।', 'error'); return; }
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = fileName || 'document';
+            a.click();
         }
 
         async function renderOfficeFolders() {
@@ -3633,7 +3893,11 @@ function getSavedFirebaseConfig() {
             const cnt = document.getElementById('office-folder-count');
             if (!grid) return;
             const folders = DB.officeFolders || [];
-            const allDocs = await getAllVaultRecords(OFFICE_STORE_DOCS);
+            const localDocs = await getAllVaultRecords(OFFICE_STORE_DOCS);
+            const docMap = new Map();
+            Object.values(_cloudVaultCache.office_docs || {}).forEach(d => { if (d && d.id) docMap.set(String(d.id), d); });
+            localDocs.forEach(d => { if (d && d.id) docMap.set(String(d.id), Object.assign({}, docMap.get(String(d.id)) || {}, d)); });
+            const allDocs = Array.from(docMap.values());
             if (cnt) cnt.textContent = `মোট ${folders.length}টি ফোল্ডার`;
             if (!folders.length) {
                 grid.innerHTML = '<div class="col-span-full text-sm text-slate-500 border rounded-xl p-4 bg-slate-50">এখনো কোনো শিক্ষক/কর্মচারীর ফোল্ডার তৈরি করা হয়নি।</div>';
@@ -3671,28 +3935,32 @@ function getSavedFirebaseConfig() {
             if (!ws || !folder) { if (ws) ws.classList.add('hidden'); return; }
             ws.classList.remove('hidden');
             document.getElementById('active-folder-title').textContent = `📁 ${folder.name}`;
-            document.getElementById('active-folder-meta').textContent = `পদবি: ${folder.role} • পিন সুরক্ষিত ফোল্ডার`;
-            const allDocs = await getAllVaultRecords(OFFICE_STORE_DOCS);
-            const docs = allDocs.filter(d => String(d.folderId) === String(folder.id)).sort((a, b) => String(b.id).localeCompare(String(a.id)));
+            document.getElementById('active-folder-meta').textContent = `পদবি: ${folder.role} • পিন সুরক্ষিত ফোল্ডার (ক্লাউড সিঙ্কড)`;
+            const localDocs = await getAllVaultRecords(OFFICE_STORE_DOCS);
+            const docMap = new Map();
+            Object.values(_cloudVaultCache.office_docs || {}).forEach(d => { if (d && d.id) docMap.set(String(d.id), d); });
+            localDocs.forEach(d => { if (d && d.id) docMap.set(String(d.id), Object.assign({}, docMap.get(String(d.id)) || {}, d)); });
+            const docs = Array.from(docMap.values()).filter(d => String(d.folderId) === String(folder.id)).sort((a, b) => String(b.id).localeCompare(String(a.id)));
             const listEl = document.getElementById('office-folder-docs-list');
             if (!docs.length) {
                 listEl.innerHTML = '<div class="col-span-full text-xs text-slate-500 bg-white border rounded-xl p-4">এই ফোল্ডারে এখনো কোনো স্ক্যান কপি, PDF বা ইমেজ সেভ করা হয়নি।</div>';
                 return;
             }
             listEl.innerHTML = docs.map(d => {
+                const safeFile = String(d.fileName || 'doc').replace(/'/g, "\'");
                 const thumb = d.kind === 'image' && d.dataUrl
                     ? `<img src="${d.dataUrl}" alt="${d.title}" class="w-full h-28 object-cover rounded-lg mb-2 bg-slate-100">`
-                    : `<div class="w-full h-28 rounded-lg mb-2 bg-emerald-50 border border-emerald-200 flex items-center justify-center text-3xl">${d.kind === 'pdf' ? '📄' : '📎'}</div>`;
+                    : `<div class="w-full h-28 rounded-lg mb-2 bg-emerald-50 border border-emerald-200 flex items-center justify-center text-3xl">${d.kind === 'pdf' ? '📄' : (d.kind === 'image' ? '🖼️' : '📎')}</div>`;
                 return `
                     <div class="border rounded-xl p-3 bg-white flex flex-col justify-between gap-2">
                         <div>
                             ${thumb}
                             <div class="font-bold text-xs text-slate-900 truncate">${d.title}</div>
-                            <div class="text-[10px] text-slate-500">${d.kind.toUpperCase()} • ${d.uploadedAt || ''}</div>
+                            <div class="text-[10px] text-slate-500">${(d.kind || 'file').toUpperCase()} • ${d.uploadedAt || ''}</div>
                         </div>
                         <div class="flex items-center gap-1.5">
                             <button type="button" onclick="previewOfficeDoc('${d.id}')" class="flex-1 py-1.5 rounded-lg bg-emerald-800 text-white text-[11px] font-bold cursor-pointer">দেখুন</button>
-                            <a href="${d.dataUrl}" download="${d.fileName || 'doc'}" class="px-2.5 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-[11px] font-bold">⬇️</a>
+                            <button type="button" onclick="downloadOfficeDoc('${d.id}', '${safeFile}')" class="px-2.5 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">⬇️</button>
                             <button type="button" onclick="deleteOfficeDoc('${d.id}')" class="px-2 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-[11px] font-bold cursor-pointer">✕</button>
                         </div>
                     </div>

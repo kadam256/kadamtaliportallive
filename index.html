@@ -7,7 +7,7 @@
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>কদমতলী উচ্চ বিদ্যালয় — অফিসিয়াল ওয়েবসাইট ও ফলাফল পোর্টাল</title>
+    <title>কদমতলী উচ্চ বিদ্যালয় — অফিসিয়াল ওয়েবসাইট ও ফলাফল পোর্টাল (v21 Sync)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -386,10 +386,11 @@
                             </thead>
                             <tbody id="ms-subjects-tbody"></tbody>
                         </table>
-                        <div class="grid grid-cols-4 gap-2 text-center text-[11px] mb-3">
+                        <div class="grid grid-cols-5 gap-2 text-center text-[11px] mb-3">
                             <div class="border rounded-lg p-1.5 bg-slate-50"><div>মোট নম্বর</div><div id="ms-total-marks" class="font-bold text-sm"></div></div>
                             <div class="border rounded-lg p-1.5 bg-slate-50"><div>GPA</div><div id="ms-gpa" class="font-bold text-sm text-emerald-900"></div></div>
                             <div class="border rounded-lg p-1.5 bg-slate-50"><div>গ্রেড</div><div id="ms-grade" class="font-bold text-sm"></div></div>
+                            <div class="border rounded-lg p-1.5 bg-slate-50"><div>অবস্থান / মেধাক্রম</div><div id="ms-position" class="font-bold text-sm text-amber-800"></div></div>
                             <div class="border rounded-lg p-1.5 bg-slate-50"><div>ফলাফল</div><div id="ms-status" class="font-bold text-sm"></div></div>
                         </div>
                         <div class="flex justify-between items-end pt-7 px-2 text-[11px] font-semibold">
@@ -462,6 +463,7 @@
                                 <th class="border border-slate-400 px-2 py-1 text-center">মোট নম্বর</th>
                                 <th class="border border-slate-400 px-2 py-1 text-center">GPA</th>
                                 <th class="border border-slate-400 px-2 py-1 text-center">গ্রেড</th>
+                                <th class="border border-slate-400 px-2 py-1 text-center">স্থান</th>
                                 <th class="border border-slate-400 px-2 py-1 text-center">ফলাফল</th>
                             </tr>
                         </thead>
@@ -818,9 +820,43 @@
 
 
                     <div id="admin-tab-subjects" class="hidden space-y-4">
-                        <div class="bg-slate-50 border rounded-xl p-4 space-y-3">
-                            <div class="font-bold text-sm text-emerald-950">ইচ্ছামতো সাবজেক্ট সিলেক্ট বা নতুন সাবজেক্ট যুক্ত করুন</div>
-                            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                        <div class="bg-slate-50 border rounded-2xl p-4 space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <div class="font-bold text-sm text-emerald-950">সাবজেক্ট সিলেক্ট — ঐচ্ছিক ও অপশনাল প্লাস আইকন</div>
+                                    <div class="text-xs text-slate-600">প্রথম <b>+</b> আইকন থেকে ঐচ্ছিক (সকল বিষয়) এবং দ্বিতীয় <b>+</b> আইকন থেকে অপশনাল (৪র্থ বিষয়) নির্বাচন করুন।</div>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" onclick="toggleSubjectPlusPanel('comp')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold shadow cursor-pointer">
+                                        <span class="w-5 h-5 rounded-full bg-amber-400 text-emerald-950 font-extrabold flex items-center justify-center text-sm">+</span>
+                                        <span>ঐচ্ছিক বিষয়সমূহ (সকল বিষয়)</span>
+                                    </button>
+                                    <button type="button" onclick="toggleSubjectPlusPanel('opt')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shadow cursor-pointer">
+                                        <span class="w-5 h-5 rounded-full bg-amber-300 text-blue-950 font-extrabold flex items-center justify-center text-sm">+</span>
+                                        <span>অপশনাল বিষয়সমূহ (৪র্থ বিষয়)</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- First Plus Panel: ঐচ্ছিক বিষয়সমূহ (সকল বিষয়) -->
+                            <div id="plus-panel-comp" class="hidden border-2 border-emerald-200 bg-white rounded-2xl p-4 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="font-bold text-xs text-emerald-900">📚 ঐচ্ছিক বিষয়সমূহ (সকল বিষয় থেকে পছন্দমতো নির্বাচন করুন)</div>
+                                    <button type="button" onclick="toggleSubjectPlusPanel('comp')" class="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer">বন্ধ করুন ✕</button>
+                                </div>
+                                <div id="plus-comp-checkboxes" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2"></div>
+                            </div>
+
+                            <!-- Second Plus Panel: অপশনাল বিষয়সমূহ -->
+                            <div id="plus-panel-opt" class="hidden border-2 border-blue-200 bg-white rounded-2xl p-4 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="font-bold text-xs text-blue-900">⭐ অপশনাল বিষয়সমূহ (৪র্থ বিষয় নির্বাচন করুন)</div>
+                                    <button type="button" onclick="toggleSubjectPlusPanel('opt')" class="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer">বন্ধ করুন ✕</button>
+                                </div>
+                                <div id="plus-opt-radios" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2"></div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2 border-t">
                                 <select id="preset-subject-select" class="sm:col-span-2 px-3 py-2 rounded-xl border text-sm bg-white">
                                     <option value="">-- অতিরিক্ত সাবজেক্ট তালিকা থেকে বেছে নিন --</option>
                                     <option value="পদার্থবিজ্ঞান|100">পদার্থবিজ্ঞান (১০০)</option>
@@ -1200,7 +1236,9 @@
             { name: 'ইংরেজি ১ম পত্র', full: 100 }, { name: 'ইংরেজি ২য় পত্র', full: 100 },
             { name: 'গণিত', full: 100 }, { name: 'বিজ্ঞান / পদার্থ / ইতিহাস', full: 100 },
             { name: 'বাংলাদেশ ও বিশ্বপরিচয়', full: 100 }, { name: 'ধর্ম ও নৈতিক শিক্ষা', full: 100 },
-            { name: 'তথ্য ও যোগাযোগ প্রযুক্তি', full: 50 }
+            { name: 'তথ্য ও যোগাযোগ প্রযুক্তি', full: 50 },
+            { name: 'জীববিজ্ঞান', full: 100 }, { name: 'উচ্চতর গণিত', full: 100 },
+            { name: 'কৃষিশিক্ষা', full: 100 }, { name: 'গার্হস্থ্য বিজ্ঞান', full: 100 }
         ];
         const SEED_DATA = {
             schoolName: 'কদমতলী উচ্চ বিদ্যালয়',
@@ -1444,26 +1482,129 @@
                 pagebreak: { mode: ['avoid-all'] }
             }).save().then(() => el.classList.remove('pdf-export-mode'));
         }
-        function getGradeAndGP(total, full = 100) {
-            const pct = (total / full) * 100;
-            if (pct >= 80) return { grade: 'A+', gp: 5.0 }; if (pct >= 70) return { grade: 'A', gp: 4.0 };
-            if (pct >= 60) return { grade: 'A-', gp: 3.5 }; if (pct >= 50) return { grade: 'B', gp: 3.0 };
-            if (pct >= 40) return { grade: 'C', gp: 2.0 }; if (pct >= 33) return { grade: 'D', gp: 1.0 };
-            return { grade: 'F', gp: 0.0 };
+// ============================================================
+        // INDEX-V21 GPA & SUBJECT ENGINE (Bangla/English Avg + Optional GP-2)
+        // ============================================================
+        const V21_OPTIONAL_SUBJECTS = new Set([
+            'জীববিজ্ঞান', 'উচ্চতর গণিত', 'কৃষিশিক্ষা', 'কৃষি শিক্ষা', 'গার্হস্থ্য বিজ্ঞান'
+        ]);
+
+        function isV21OptionalSubject(subName) {
+            const n = String(subName || '').trim();
+            return V21_OPTIONAL_SUBJECTS.has(n) || n.includes('অপশনাল') || n.includes('৪র্থ');
         }
+
+        function getV21SubjectFull(subName) {
+            const found = (DB.subjects || []).find(s => s.name === subName);
+            if (found && Number(found.full)) return Number(found.full);
+            if (String(subName).includes('তথ্য ও যোগাযোগ প্রযুক্তি')) return 50;
+            return 100;
+        }
+
+        function getV21SubjectRawTotal(stu, subName) {
+            const full = getV21SubjectFull(subName);
+            const m = stu && stu.marks ? stu.marks[subName] : null;
+            if (!m) return null;
+            const hasPart = (m.cq !== '' && m.cq !== undefined) || (m.mcq !== '' && m.mcq !== undefined) || (m.prac !== '' && m.prac !== undefined);
+            if (m.total !== '' && m.total !== undefined && !Number.isNaN(Number(m.total)) && !hasPart) {
+                return Math.max(0, Math.min(full, Number(m.total)));
+            }
+            if (!hasPart) return null;
+            const cq = Number(m.cq || 0);
+            const mcq = Number(m.mcq || 0);
+            const prac = Number(m.prac || 0);
+            return Math.max(0, Math.min(full, cq + mcq + prac));
+        }
+
+        function getGradeAndGP(total, full = 100) {
+            const f = Number(full || 100);
+            const pct = (Number(total || 0) / f) * 100;
+            if (pct >= 80) return { grade: 'A+', gp: 5.0, fail: false };
+            if (pct >= 70) return { grade: 'A',  gp: 4.0, fail: false };
+            if (pct >= 60) return { grade: 'A-', gp: 3.5, fail: false };
+            if (pct >= 50) return { grade: 'B',  gp: 3.0, fail: false };
+            if (pct >= 40) return { grade: 'C',  gp: 2.0, fail: false };
+            if (pct >= 33) return { grade: 'D',  gp: 1.0, fail: false };
+            return { grade: 'F', gp: 0.0, fail: true };
+        }
+
         function computeStudentSummary(stu) {
-            let totalMarks = 0, gpSum = 0, count = 0, failed = false;
-            DB.subjects.forEach(sub => {
-                const m = stu.marks && stu.marks[sub.name];
-                if (m && (m.cq !== '' || m.mcq !== '' || m.prac !== '')) {
-                    const t = Number(m.cq || 0) + Number(m.mcq || 0) + Number(m.prac || 0);
-                    const { gp } = getGradeAndGP(t, sub.full);
-                    totalMarks += t; gpSum += gp; count++; if (gp === 0) failed = true;
+            const subs = DB.subjects || [];
+            let grandTotal = 0;
+            let compPointsSum = 0;
+            let compCount = 0;
+            let hasFail = false;
+            let enteredCount = 0;
+            let optBonus = 0;
+
+            const isBan1 = n => n === 'বাংলা ১ম পত্র' || n === 'বাংলা ১ম';
+            const isBan2 = n => n === 'বাংলা ২য় পত্র' || n === 'বাংলা ২য় পত্র' || n === 'বাংলা ২য়';
+            const isEng1 = n => n === 'ইংরেজি ১ম পত্র' || n === 'ইংরেজি ১ম';
+            const isEng2 = n => n === 'ইংরেজি ২য় পত্র' || n === 'ইংরেজি ২য় পত্র' || n === 'ইংরেজি ২য়';
+
+            const banSubs = subs.filter(s => isBan1(s.name) || isBan2(s.name));
+            const engSubs = subs.filter(s => isEng1(s.name) || isEng2(s.name));
+            const pairedNames = new Set([...banSubs, ...engSubs].map(s => s.name));
+
+            const addPairAverage = (pair) => {
+                const active = pair.map(s => ({ s, val: getV21SubjectRawTotal(stu, s.name) })).filter(x => x.val !== null);
+                if (!active.length) return;
+                enteredCount += active.length;
+                const sumMarks = active.reduce((acc, x) => acc + x.val, 0);
+                const sumFull = active.reduce((acc, x) => acc + (Number(x.s.full) || 100), 0);
+                grandTotal += sumMarks;
+                const avgMarks = active.length === 2 ? sumMarks / 2 : sumMarks;
+                const avgFull = active.length === 2 ? sumFull / 2 : sumFull;
+                const gg = getGradeAndGP(avgMarks, avgFull);
+                if (gg.fail) hasFail = true;
+                compPointsSum += gg.gp;
+                compCount += 1;
+            };
+
+            addPairAverage(banSubs);
+            addPairAverage(engSubs);
+
+            const optionalCandidates = [];
+            subs.forEach(s => {
+                if (pairedNames.has(s.name)) return;
+                const val = getV21SubjectRawTotal(stu, s.name);
+                if (val === null) return;
+                enteredCount += 1;
+                grandTotal += val;
+                const gg = getGradeAndGP(val, s.full || 100);
+                if (isV21OptionalSubject(s.name)) {
+                    optionalCandidates.push({ s, val, gg });
+                } else {
+                    if (gg.fail) hasFail = true;
+                    compPointsSum += gg.gp;
+                    compCount += 1;
                 }
             });
-            const gpa = count === 0 ? 0 : (failed ? 0 : gpSum / count);
-            const finalGrade = count === 0 ? 'N/A' : (failed ? 'F' : (gpa >= 5 ? 'A+' : gpa >= 4 ? 'A' : gpa >= 3.5 ? 'A-' : gpa >= 3 ? 'B' : gpa >= 2 ? 'C' : 'D'));
-            return { totalMarks, gpa: gpa.toFixed(2), grade: finalGrade, count, status: count === 0 ? 'অসম্পূর্ণ' : (failed ? 'অকৃতকার্য' : 'উত্তীর্ণ') };
+
+            if (optionalCandidates.length) {
+                optionalCandidates.sort((a, b) => b.gg.gp - a.gg.gp);
+                const fourth = optionalCandidates[0];
+                optBonus = Math.max(0, fourth.gg.gp - 2.0);
+                for (let i = 1; i < optionalCandidates.length; i++) {
+                    const extra = optionalCandidates[i];
+                    if (extra.gg.fail) hasFail = true;
+                    compPointsSum += extra.gg.gp;
+                    compCount += 1;
+                }
+            }
+
+            const gpaRaw = compCount > 0 ? Math.min(5.0, (compPointsSum + optBonus) / compCount) : 0;
+            const gpaFinal = enteredCount === 0 ? 0 : (hasFail ? 0 : gpaRaw);
+            const finalGrade = enteredCount === 0 ? 'N/A' : (hasFail ? 'F' : (gpaFinal >= 5 ? 'A+' : gpaFinal >= 4 ? 'A' : gpaFinal >= 3.5 ? 'A-' : gpaFinal >= 3 ? 'B' : gpaFinal >= 2 ? 'C' : 'D'));
+
+            return {
+                totalMarks: Number(grandTotal.toFixed(1)),
+                gpa: gpaFinal.toFixed(2),
+                grade: finalGrade,
+                count: enteredCount,
+                optBonus: Number(optBonus.toFixed(2)),
+                status: enteredCount === 0 ? 'অসম্পূর্ণ' : (hasFail ? 'অকৃতকার্য' : 'উত্তীর্ণ')
+            };
         }
         function demoSearch(cls, grp, exam, roll, year = '2026') {
             document.getElementById('search-year').value = year;
@@ -1791,7 +1932,8 @@
             renderAdminStudentsList(); document.getElementById('marks-entry-tbody').innerHTML = DB.subjects.map((sub, i) => {
                 const m = (stu.marks && stu.marks[sub.name]) || { cq: '', mcq: '', prac: '' };
                 const t = (m.cq !== '' || m.mcq !== '' || m.prac !== '') ? (Number(m.cq || 0) + Number(m.mcq || 0) + Number(m.prac || 0)) : '-';
-                return `<tr><td class="px-3 py-2 font-semibold">${sub.name}</td><td class="px-2 py-2 text-center text-slate-500">${sub.full}</td><td class="px-2 py-1"><input type="number" min="0" max="100" value="${m.cq}" oninput="autoSaveSubject(${i})" id="inp-cq-${i}" class="w-full px-2 py-1 border rounded text-center"></td><td class="px-2 py-1"><input type="number" min="0" max="100" value="${m.mcq}" oninput="autoSaveSubject(${i})" id="inp-mcq-${i}" class="w-full px-2 py-1 border rounded text-center"></td><td class="px-2 py-1"><input type="number" min="0" max="100" value="${m.prac}" oninput="autoSaveSubject(${i})" id="inp-prac-${i}" class="w-full px-2 py-1 border rounded text-center"></td><td class="px-2 py-2 text-center font-bold text-emerald-800" id="inp-total-${i}">${t}</td></tr>`;
+                const optBadge = isV21OptionalSubject(sub.name) ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">৪র্থ/অপশনাল</span>' : '';
+                return `<tr><td class="px-3 py-2 font-semibold">${sub.name}${optBadge}</td><td class="px-2 py-2 text-center text-slate-500">${sub.full}</td><td class="px-2 py-1"><input type="number" min="0" max="${sub.full}" step="0.5" value="${m.cq}" oninput="autoSaveSubject(${i})" id="inp-cq-${i}" class="w-full px-2 py-1 border rounded text-center"></td><td class="px-2 py-1"><input type="number" min="0" max="${sub.full}" step="0.5" value="${m.mcq}" oninput="autoSaveSubject(${i})" id="inp-mcq-${i}" class="w-full px-2 py-1 border rounded text-center"></td><td class="px-2 py-1"><input type="number" min="0" max="${sub.full}" step="0.5" value="${m.prac}" oninput="autoSaveSubject(${i})" id="inp-prac-${i}" class="w-full px-2 py-1 border rounded text-center"></td><td class="px-2 py-2 text-center font-bold text-emerald-800" id="inp-total-${i}">${t}</td></tr>`;
             }).join('');
         }
         function ensureStudent() { const k = getEntryKey(); if (!DB.students[k]) DB.students[k] = { year: document.getElementById('entry-year').value, class: document.getElementById('entry-class').value, group: document.getElementById('entry-group').value, exam: document.getElementById('entry-exam').value, roll: Number(document.getElementById('entry-roll').value || 1), name: document.getElementById('entry-name').value.trim(), father: document.getElementById('entry-father').value.trim(), mother: document.getElementById('entry-mother').value.trim(), marks: {} }; return DB.students[k]; }
@@ -4381,6 +4523,406 @@ function getSavedFirebaseConfig() {
         enforceDeviceBlockState();
         if (fbDb) startInstantBlockWatcher();
 
+
+
+        // ============================================================
+        // V6 + V21 UNIFIED SUBJECT SELECTION, GPA & MERIT POSITION ENGINE
+        // ============================================================
+        const V21_OPTIONAL_POOL = [
+            { name: 'জীববিজ্ঞান', full: 100 },
+            { name: 'উচ্চতর গণিত', full: 100 },
+            { name: 'কৃষিশিক্ষা', full: 100 },
+            { name: 'কৃষি শিক্ষা', full: 100 },
+            { name: 'গার্হস্থ্য বিজ্ঞান', full: 100 }
+        ];
+
+        function ensureSubjectSelectionState() {
+            DB.subjectRoles = DB.subjectRoles || {};
+            const allSubs = (DB.subjects || []).map(s => s.name);
+            let hasComp = false;
+            let hasOpt = false;
+            allSubs.forEach(name => {
+                if (!DB.subjectRoles[name]) {
+                    const isOptDefault = V21_OPTIONAL_POOL.some(o => o.name === name) || String(name).includes('অপশনাল');
+                    DB.subjectRoles[name] = isOptDefault ? 'opt' : 'comp';
+                }
+                if (DB.subjectRoles[name] === 'comp') hasComp = true;
+                if (DB.subjectRoles[name] === 'opt') hasOpt = true;
+            });
+            if (!hasComp && allSubs.length) {
+                DB.subjectRoles[allSubs[0]] = 'comp';
+            }
+            if (!hasOpt) {
+                const optCandidate = allSubs.find(n => V21_OPTIONAL_POOL.some(o => o.name === n));
+                if (optCandidate) DB.subjectRoles[optCandidate] = 'opt';
+            }
+        }
+
+        function getSubjectRole(subName) {
+            ensureSubjectSelectionState();
+            return DB.subjectRoles[subName] || 'comp';
+        }
+
+        function getSelectedSubjectsForEntry() {
+            ensureSubjectSelectionState();
+            const compList = [];
+            const optList = [];
+            (DB.subjects || []).forEach(sub => {
+                const role = DB.subjectRoles[sub.name] || 'comp';
+                if (role === 'opt') optList.push(sub);
+                else compList.push(sub);
+            });
+            return { compList, optList, ordered: [...compList, ...optList] };
+        }
+
+        function toggleSubjectPlusPanel(kind) {
+            const compP = document.getElementById('plus-panel-comp');
+            const optP = document.getElementById('plus-panel-opt');
+            if (kind === 'comp') {
+                compP?.classList.toggle('hidden');
+                optP?.classList.add('hidden');
+            } else {
+                optP?.classList.toggle('hidden');
+                compP?.classList.add('hidden');
+            }
+            renderSubjectPlusPanels();
+        }
+
+        function setSubjectRole(subName, role) {
+            ensureSubjectSelectionState();
+            if (role === 'opt') {
+                // Single optional (4th subject) selection matching Index v21 behavior
+                Object.keys(DB.subjectRoles).forEach(k => {
+                    if (DB.subjectRoles[k] === 'opt') DB.subjectRoles[k] = 'comp';
+                });
+                DB.subjectRoles[subName] = 'opt';
+            } else {
+                DB.subjectRoles[subName] = 'comp';
+            }
+            persistDB();
+            renderSubjectPlusPanels();
+            renderSubjectsManager();
+            loadStudentForEntry();
+            showToast(`"${subName}" ${role === 'opt' ? 'অপশনাল' : 'ঐচ্ছিক'} হিসেবে নির্ধারিত হয়েছে!`);
+        }
+
+        function toggleCompSubjectRole(subName, checked) {
+            ensureSubjectSelectionState();
+            if (checked) {
+                DB.subjectRoles[subName] = 'comp';
+            } else {
+                delete DB.subjectRoles[subName];
+            }
+            persistDB();
+            renderSubjectPlusPanels();
+            renderSubjectsManager();
+            loadStudentForEntry();
+        }
+
+        function renderSubjectPlusPanels() {
+            ensureSubjectSelectionState();
+            const compBox = document.getElementById('plus-comp-checkboxes');
+            const optBox = document.getElementById('plus-opt-radios');
+            const allSubs = DB.subjects || [];
+
+            if (compBox) {
+                compBox.innerHTML = allSubs.map(sub => {
+                    const role = DB.subjectRoles[sub.name];
+                    const isComp = role === 'comp';
+                    const safeName = String(sub.name).replace(/'/g, "\'");
+                    return `<label class="flex items-center justify-between gap-2 border rounded-xl px-3 py-2 bg-slate-50 text-xs cursor-pointer">
+                        <span class="flex items-center gap-2 min-w-0">
+                            <input type="checkbox" ${isComp ? 'checked' : ''} onchange="toggleCompSubjectRole('${safeName}', this.checked)" class="w-4 h-4 accent-emerald-700">
+                            <span class="font-bold text-slate-900 truncate">${sub.name}</span>
+                        </span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isComp ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-600'}">${isComp ? 'ঐচ্ছিক' : 'অনির্বাচিত'}</span>
+                    </label>`;
+                }).join('');
+            }
+
+            if (optBox) {
+                const poolMap = new Map();
+                allSubs.forEach(s => poolMap.set(s.name, s));
+                V21_OPTIONAL_POOL.forEach(o => { if (!poolMap.has(o.name)) poolMap.set(o.name, o); });
+                const optCandidates = Array.from(poolMap.values()).filter(s =>
+                    V21_OPTIONAL_POOL.some(o => o.name === s.name) || DB.subjectRoles[s.name] === 'opt'
+                );
+                optBox.innerHTML = optCandidates.map(sub => {
+                    const isOpt = DB.subjectRoles[sub.name] === 'opt';
+                    const safeName = String(sub.name).replace(/'/g, "\'");
+                    return `<label class="flex items-center justify-between gap-2 border rounded-xl px-3 py-2 bg-slate-50 text-xs cursor-pointer">
+                        <span class="flex items-center gap-2 min-w-0">
+                            <input type="radio" name="v21_opt_radio" ${isOpt ? 'checked' : ''} onchange="setSubjectRole('${safeName}', 'opt')" class="w-4 h-4 accent-blue-700">
+                            <span class="font-bold text-slate-900 truncate">${sub.name}</span>
+                        </span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isOpt ? 'bg-blue-100 text-blue-900' : 'bg-slate-200 text-slate-600'}">${isOpt ? 'অপশনাল' : 'ঐচ্ছিক'}</span>
+                    </label>`;
+                }).join('');
+            }
+        }
+
+        // Override renderSubjectsManager to show ঐচ্ছিক / অপশনাল badges & quick switch
+        const _origRenderSubjectsManager = renderSubjectsManager;
+        renderSubjectsManager = function() {
+            ensureSubjectSelectionState();
+            renderSubjectPlusPanels();
+            const el = document.getElementById('subjects-manage-list');
+            if (!el) return;
+            const ordered = getSelectedSubjectsForEntry().ordered;
+            el.innerHTML = ordered.map((s, i) => {
+                const role = getSubjectRole(s.name);
+                const badge = role === 'opt'
+                    ? '<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[10px] font-bold">অপশনাল</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-bold">ঐচ্ছিক</span>';
+                const safeName = String(s.name).replace(/'/g, "\'");
+                return `<div class="flex items-center justify-between gap-2 border rounded-xl px-3 py-2 bg-white text-xs">
+                    <div class="min-w-0 truncate"><b>${s.name}</b> <span class="text-slate-500">(${s.full})</span> ${badge}</div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="setSubjectRole('${safeName}', '${role === 'opt' ? 'comp' : 'opt'}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-bold cursor-pointer">বদল</button>
+                        <button type="button" onclick="removeSubject(${i})" class="text-rose-600 font-bold cursor-pointer">✕</button>
+                    </div>
+                </div>`;
+            }).join('');
+        };
+
+        // Override loadStudentForEntry so only selected subjects from the two + panels appear with ঐচ্ছিক/অপশনাল labels
+        loadStudentForEntry = function() {
+            ensureSubjectSelectionState();
+            const stu = DB.students[getEntryKey()] || { name: '', father: '', mother: '', marks: {} };
+            document.getElementById('entry-name').value = stu.name || '';
+            document.getElementById('entry-father').value = stu.father || '';
+            document.getElementById('entry-mother').value = stu.mother || '';
+            renderAdminStudentsList();
+
+            const activeSubs = getSelectedSubjectsForEntry().ordered;
+            const tbody = document.getElementById('marks-entry-tbody');
+            if (!tbody) return;
+            if (!activeSubs.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-3 py-4 text-center text-slate-500">সাবজেক্ট সিলেক্ট ট্যাবের + আইকন থেকে ঐচ্ছিক বা অপশনাল বিষয় নির্বাচন করুন।</td></tr>';
+                return;
+            }
+            tbody.innerHTML = activeSubs.map((sub, i) => {
+                const m = (stu.marks && stu.marks[sub.name]) || { cq: '', mcq: '', prac: '' };
+                const hasVal = m.cq !== '' || m.mcq !== '' || m.prac !== '';
+                const t = hasVal ? (Number(m.cq || 0) + Number(m.mcq || 0) + Number(m.prac || 0)) : '-';
+                const role = getSubjectRole(sub.name);
+                const roleBadge = role === 'opt'
+                    ? '<span class="ml-1.5 px-2 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[10px] font-bold">অপশনাল</span>'
+                    : '<span class="ml-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-bold">ঐচ্ছিক</span>';
+                const safeSub = String(sub.name).replace(/"/g, '&quot;');
+                return `<tr>
+                    <td class="px-3 py-2 font-semibold" data-sub-name="${safeSub}">${sub.name}${roleBadge}</td>
+                    <td class="px-2 py-2 text-center text-slate-500">${sub.full}</td>
+                    <td class="px-2 py-1"><input type="number" min="0" max="${sub.full}" step="0.5" value="${m.cq}" oninput="autoSaveSubject(${i})" id="inp-cq-${i}" class="w-full px-2 py-1 border rounded text-center"></td>
+                    <td class="px-2 py-1"><input type="number" min="0" max="${sub.full}" step="0.5" value="${m.mcq}" oninput="autoSaveSubject(${i})" id="inp-mcq-${i}" class="w-full px-2 py-1 border rounded text-center"></td>
+                    <td class="px-2 py-1"><input type="number" min="0" max="${sub.full}" step="0.5" value="${m.prac}" oninput="autoSaveSubject(${i})" id="inp-prac-${i}" class="w-full px-2 py-1 border rounded text-center"></td>
+                    <td class="px-2 py-2 text-center font-bold text-emerald-800" id="inp-total-${i}">${t}</td>
+                </tr>`;
+            }).join('');
+        };
+
+        autoSaveSubject = function(i) {
+            const activeSubs = getSelectedSubjectsForEntry().ordered;
+            const sub = activeSubs[i];
+            if (!sub) return;
+            const cq = document.getElementById(`inp-cq-${i}`)?.value ?? '';
+            const mcq = document.getElementById(`inp-mcq-${i}`)?.value ?? '';
+            const prac = document.getElementById(`inp-prac-${i}`)?.value ?? '';
+            const hasVal = cq !== '' || mcq !== '' || prac !== '';
+            const totEl = document.getElementById(`inp-total-${i}`);
+            if (totEl) totEl.textContent = hasVal ? (Number(cq || 0) + Number(mcq || 0) + Number(prac || 0)) : '-';
+            const s = ensureStudent();
+            s.marks = s.marks || {};
+            if (hasVal) {
+                s.marks[sub.name] = {
+                    cq: cq === '' ? '' : Number(cq),
+                    mcq: mcq === '' ? '' : Number(mcq),
+                    prac: prac === '' ? '' : Number(prac)
+                };
+            }
+            persistDB();
+        };
+
+        saveCurrentStudentMarks = function(notify) {
+            const s = ensureStudent();
+            s.name = document.getElementById('entry-name').value.trim() || `রোল ${s.roll}`;
+            const activeSubs = getSelectedSubjectsForEntry().ordered;
+            activeSubs.forEach((_, i) => autoSaveSubject(i));
+            persistDB();
+            renderClassSheet();
+            if (notify) showToast('নম্বর স্থায়ীভাবে সংরক্ষিত হয়েছে!');
+        };
+
+        // V21 GPA Calculation respecting DB.subjectRoles (ঐচ্ছিক vs অপশনাল GP - 2)
+        computeStudentSummary = function(stu) {
+            ensureSubjectSelectionState();
+            const subs = DB.subjects || [];
+            const isBan1 = n => n === 'বাংলা ১ম পত্র' || n === 'বাংলা ১ম';
+            const isBan2 = n => n === 'বাংলা ২য় পত্র' || n === 'বাংলা ২য় পত্র' || n === 'বাংলা ২য়';
+            const isEng1 = n => n === 'ইংরেজি ১ম পত্র' || n === 'ইংরেজি ১ম';
+            const isEng2 = n => n === 'ইংরেজি ২য় পত্র' || n === 'ইংরেজি ২য় পত্র' || n === 'ইংরেজি ২য়';
+
+            const compSubs = subs.filter(s => getSubjectRole(s.name) === 'comp');
+            const optSubs = subs.filter(s => getSubjectRole(s.name) === 'opt');
+
+            let grandTotal = 0;
+            let compPointsSum = 0;
+            let compCount = 0;
+            let hasFail = false;
+            let enteredCount = 0;
+
+            const banPair = compSubs.filter(s => isBan1(s.name) || isBan2(s.name));
+            const engPair = compSubs.filter(s => isEng1(s.name) || isEng2(s.name));
+            const pairedNames = new Set([...banPair, ...engPair].map(s => s.name));
+
+            const addPair = (pair) => {
+                const active = pair.map(s => ({ s, val: getV21SubjectRawTotal(stu, s.name) })).filter(x => x.val !== null);
+                if (!active.length) return;
+                enteredCount += active.length;
+                const sumMarks = active.reduce((acc, x) => acc + x.val, 0);
+                const sumFull = active.reduce((acc, x) => acc + (Number(x.s.full) || 100), 0);
+                grandTotal += sumMarks;
+                const avgMarks = active.length === 2 ? sumMarks / 2 : sumMarks;
+                const avgFull = active.length === 2 ? sumFull / 2 : sumFull;
+                const gg = getGradeAndGP(avgMarks, avgFull);
+                if (gg.fail) hasFail = true;
+                compPointsSum += gg.gp;
+                compCount += 1;
+            };
+
+            addPair(banPair);
+            addPair(engPair);
+
+            compSubs.forEach(s => {
+                if (pairedNames.has(s.name)) return;
+                const val = getV21SubjectRawTotal(stu, s.name);
+                if (val === null) return;
+                enteredCount += 1;
+                grandTotal += val;
+                const gg = getGradeAndGP(val, s.full || 100);
+                if (gg.fail) hasFail = true;
+                compPointsSum += gg.gp;
+                compCount += 1;
+            });
+
+            let optBonus = 0;
+            optSubs.forEach(s => {
+                const val = getV21SubjectRawTotal(stu, s.name);
+                if (val === null) return;
+                enteredCount += 1;
+                grandTotal += val;
+                const gg = getGradeAndGP(val, s.full || 100);
+                optBonus += Math.max(0, gg.gp - 2.0);
+            });
+
+            const gpaRaw = compCount > 0 ? Math.min(5.0, (compPointsSum + optBonus) / compCount) : 0;
+            const gpaFinal = enteredCount === 0 ? 0 : (hasFail ? 0 : gpaRaw);
+            const finalGrade = enteredCount === 0 ? 'N/A' : (hasFail ? 'F' : (gpaFinal >= 5 ? 'A+' : gpaFinal >= 4 ? 'A' : gpaFinal >= 3.5 ? 'A-' : gpaFinal >= 3 ? 'B' : gpaFinal >= 2 ? 'C' : 'D'));
+
+            return {
+                totalMarks: Number(grandTotal.toFixed(1)),
+                gpa: gpaFinal.toFixed(2),
+                gpaNum: gpaFinal,
+                grade: finalGrade,
+                count: enteredCount,
+                optBonus: Number(optBonus.toFixed(2)),
+                status: enteredCount === 0 ? 'অসম্পূর্ণ' : (hasFail ? 'অকৃতকার্য' : 'উত্তীর্ণ')
+            };
+        }
+
+        function formatOrdinalBn(n) {
+            const bn = String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+            return `${bn}তম`;
+        }
+
+        function computeClassPositions(year, cls, grp, exam) {
+            const rows = Object.values(DB.students || {}).filter(s =>
+                String(s.year || '2026') === String(year) &&
+                s.class === cls &&
+                s.exam === exam &&
+                (!grp || s.group === grp)
+            );
+            const scored = rows.map(s => ({ stu: s, sum: computeStudentSummary(s) }));
+            scored.sort((a, b) => {
+                const passA = a.sum.status === 'উত্তীর্ণ' ? 1 : 0;
+                const passB = b.sum.status === 'উত্তীর্ণ' ? 1 : 0;
+                if (passB !== passA) return passB - passA;
+                if (b.sum.gpaNum !== a.sum.gpaNum) return b.sum.gpaNum - a.sum.gpaNum;
+                if (b.sum.totalMarks !== a.sum.totalMarks) return b.sum.totalMarks - a.sum.totalMarks;
+                return Number(a.stu.roll || 0) - Number(b.stu.roll || 0);
+            });
+            const map = new Map();
+            let rank = 0;
+            let prevKey = null;
+            scored.forEach((item, idx) => {
+                const key = `${item.sum.status === 'উত্তীর্ণ' ? 1 : 0}|${item.sum.gpa}|${item.sum.totalMarks}`;
+                if (key !== prevKey) {
+                    rank = idx + 1;
+                    prevKey = key;
+                }
+                const stuKey = `${item.stu.year || '2026'}|${item.stu.class}|${item.stu.group}|${item.stu.exam}|${item.stu.roll}`;
+                map.set(stuKey, { rank, label: item.sum.status === 'উত্তীর্ণ' ? formatOrdinalBn(rank) : '-' });
+            });
+            return map;
+        }
+
+        const _origRenderMarksheet = renderMarksheet;
+        renderMarksheet = function(stu) {
+            _origRenderMarksheet(stu);
+            const posMap = computeClassPositions(stu.year || '2026', stu.class, '', stu.exam);
+            const stuKey = `${stu.year || '2026'}|${stu.class}|${stu.group}|${stu.exam}|${stu.roll}`;
+            const posInfo = posMap.get(stuKey);
+            const posEl = document.getElementById('ms-position');
+            if (posEl) posEl.textContent = posInfo ? posInfo.label : '-';
+        };
+
+        renderClassSheet = function() {
+            const year = document.getElementById('class-sheet-year').value;
+            const cls = document.getElementById('class-sheet-class').value;
+            const grp = document.getElementById('class-sheet-group').value;
+            const exam = document.getElementById('class-sheet-exam').value;
+            document.getElementById('cs-school-name').textContent = DB.schoolName;
+            document.getElementById('cs-subtitle').textContent = `${cls} শ্রেণি (${grp || 'সকল বিভাগ'}) — ${exam} (${year})`;
+            const rows = Object.values(DB.students).filter(s =>
+                String(s.year || '2026') === String(year) &&
+                s.class === cls &&
+                s.exam === exam &&
+                (!grp || s.group === grp)
+            );
+            const posMap = computeClassPositions(year, cls, grp, exam);
+            rows.sort((a, b) => {
+                const ka = `${a.year || '2026'}|${a.class}|${a.group}|${a.exam}|${a.roll}`;
+                const kb = `${b.year || '2026'}|${b.class}|${b.group}|${b.exam}|${b.roll}`;
+                const ra = posMap.get(ka)?.rank ?? 999999;
+                const rb = posMap.get(kb)?.rank ?? 999999;
+                return ra - rb || Number(a.roll) - Number(b.roll);
+            });
+            const tbody = document.getElementById('class-sheet-tbody');
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td colspan="9" class="border border-slate-400 px-3 py-4 text-center text-slate-500">কোনো তথ্য নেই।</td></tr>';
+                return;
+            }
+            const totalSubsCount = getSelectedSubjectsForEntry().ordered.length || DB.subjects.length;
+            tbody.innerHTML = rows.map(s => {
+                const sum = computeStudentSummary(s);
+                const key = `${s.year || '2026'}|${s.class}|${s.group}|${s.exam}|${s.roll}`;
+                const posLabel = posMap.get(key)?.label || '-';
+                return `<tr>
+                    <td class="border border-slate-400 px-2 py-1 text-center font-bold">${s.roll}</td>
+                    <td class="border border-slate-400 px-2 py-1">${s.name}</td>
+                    <td class="border border-slate-400 px-2 py-1 text-center">${s.group}</td>
+                    <td class="border border-slate-400 px-2 py-1 text-center">${sum.count}/${totalSubsCount}</td>
+                    <td class="border border-slate-400 px-2 py-1 text-center font-bold">${sum.totalMarks}</td>
+                    <td class="border border-slate-400 px-2 py-1 text-center font-bold text-emerald-800">${sum.gpa}</td>
+                    <td class="border border-slate-400 px-2 py-1 text-center font-bold">${sum.grade}</td>
+                    <td class="border border-slate-400 px-2 py-1 text-center font-bold text-amber-800">${posLabel}</td>
+                    <td class="border border-slate-400 px-2 py-1 text-center font-bold">${sum.status}</td>
+                </tr>`;
+            }).join('');
+        };
+
+        ensureSubjectSelectionState();
+        renderClassSheet();
 
     </script>
 </body>

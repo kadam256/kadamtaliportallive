@@ -7,7 +7,7 @@
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>কদমতলী উচ্চ বিদ্যালয় — অফিসিয়াল ওয়েবসাইট ও ফলাফল পোর্টাল (v21 Sync)</title>
+    <title>কদমতলী উচ্চ বিদ্যালয় — অফিসিয়াল ওয়েবসাইট ও ফলাফল পোর্টাল (v22 Office Cloud Sync)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2516,12 +2516,32 @@ function getSavedFirebaseConfig() {
                             });
                             const mergedBlocked = Array.from(new Set([...(DB.blockedDevices || []), ...(cloudData.blockedDevices || [])]));
                             if (enforceDeviceBlockState(cloudData)) return;
+                            const _keepLocalRoles = (window._localRoleWriteUntil && Date.now() < window._localRoleWriteUntil);
+                            const _localRolesSnap = Object.assign({}, DB.subjectRoles || {});
+                            const _cloudRolesSnap = Object.assign({}, cloudData.subjectRoles || {});
+                            const mergedFoldersMap = new Map();
+                            (DB.officeFolders || []).forEach(f => { if (f && f.id) mergedFoldersMap.set(String(f.id), f); });
+                            (cloudData.officeFolders || []).forEach(f => { if (f && f.id) mergedFoldersMap.set(String(f.id), f); });
                             DB = Object.assign({}, DB, cloudData, {
+                                officeFolders: Array.from(mergedFoldersMap.values()),
                                 students: cloudStudents,
+                                subjectRoles: _keepLocalRoles ? _localRolesSnap : Object.assign({}, _localRolesSnap, _cloudRolesSnap),
                                 deviceSessions: Array.from(mergedDevicesMap.values()),
                                 blockedDevices: mergedBlocked
                             });
-                            DB.subjects = DB.subjects || JSON.parse(JSON.stringify(BASE_SUBJECTS));
+                            if (_keepLocalRoles && typeof enforceSingleOptionalRole === 'function') {
+                                enforceSingleOptionalRole(DB.subjectRoles);
+                            }
+                            const _localSubs = Array.isArray(DB.subjects) ? DB.subjects : [];
+                            const _cloudSubs = Array.isArray(cloudData.subjects) ? cloudData.subjects : [];
+                            if (_keepLocalRoles && _localSubs.length) {
+                                const _subMap = new Map();
+                                _cloudSubs.forEach(s => { if (s && s.name) _subMap.set(s.name, s); });
+                                _localSubs.forEach(s => { if (s && s.name) _subMap.set(s.name, s); });
+                                DB.subjects = Array.from(_subMap.values());
+                            } else {
+                                DB.subjects = _cloudSubs.length ? _cloudSubs : (_localSubs.length ? _localSubs : JSON.parse(JSON.stringify(BASE_SUBJECTS)));
+                            }
                             DB.admissions = DB.admissions || [];
                             DB.gallery = Array.from(galMap.values()).sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
                             if (fbDb && !_cloudGalleryUnsub) startCloudGalleryListener();
@@ -2716,6 +2736,7 @@ function getSavedFirebaseConfig() {
                     const payload = {
                         schoolName: DB.schoolName,
                         subjects: DB.subjects,
+                        subjectRoles: DB.subjectRoles || {},
                         students: cleanStudents,
                         admissions: DB.admissions,
                         mpoBills: DB.mpoBills || [],
@@ -3647,8 +3668,72 @@ function getSavedFirebaseConfig() {
         }
 
         // Real-time listeners for MPO Bills & Office Docs across all devices
+        let _cloudOfficeFoldersUnsub = null;
+        let _knownCloudOfficeFolderIds = new Set();
+
+        async function saveOfficeFolderToCloud(folder) {
+            if (!fbDb || !folder || !folder.id) return false;
+            try {
+                const docId = String(folder.id);
+                await fbDb.collection('portal').doc('kadamtali_v1').collection('office_folders').doc(docId).set({
+                    id: docId,
+                    name: folder.name || '',
+                    role: folder.role || '',
+                    pinHash: folder.pinHash || '',
+                    updatedAt: new Date().toISOString()
+                }, { merge: true });
+                _knownCloudOfficeFolderIds.add(docId);
+                return true;
+            } catch (e) {
+                console.warn('Cloud office folder save error:', e);
+                return false;
+            }
+        }
+
+        async function deleteOfficeFolderFromCloud(folderId) {
+            if (!fbDb || !folderId) return;
+            try {
+                await fbDb.collection('portal').doc('kadamtali_v1').collection('office_folders').doc(String(folderId)).delete();
+                _knownCloudOfficeFolderIds.delete(String(folderId));
+            } catch (e) {}
+        }
+
         function startCloudVaultListeners() {
             if (!fbDb) return;
+            if (!_cloudOfficeFoldersUnsub) {
+                try {
+                    _cloudOfficeFoldersUnsub = fbDb.collection('portal').doc('kadamtali_v1').collection('office_folders').onSnapshot(snap => {
+                        const cloudFolders = [];
+                        const currentIds = new Set();
+                        snap.forEach(d => {
+                            const data = d.data() || {};
+                            const docId = String(data.id || d.id);
+                            currentIds.add(docId);
+                            cloudFolders.push({
+                                id: docId,
+                                name: data.name || '',
+                                role: data.role || '',
+                                pinHash: data.pinHash || ''
+                            });
+                        });
+                        const folderMap = new Map();
+                        (DB.officeFolders || []).forEach(f => {
+                            if (f && f.id && !_knownCloudOfficeFolderIds.has(String(f.id))) {
+                                folderMap.set(String(f.id), f);
+                            }
+                        });
+                        cloudFolders.forEach(f => folderMap.set(String(f.id), f));
+                        _knownCloudOfficeFolderIds = currentIds;
+                        DB.officeFolders = Array.from(folderMap.values());
+                        try {
+                            const lightDB = Object.assign({}, DB, { gallery: [] });
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(lightDB));
+                        } catch (e) {}
+                        renderOfficeFolders();
+                        if (_unlockedOfficeFolderId) renderOfficeWorkspace();
+                    }, err => console.warn('Office folders cloud listener error:', err));
+                } catch (e) {}
+            }
             if (!_cloudMpoUnsub) {
                 try {
                     _cloudMpoUnsub = fbDb.collection('portal').doc('kadamtali_v1').collection('mpo_bills').onSnapshot(snap => {
@@ -3709,6 +3794,9 @@ function getSavedFirebaseConfig() {
         async function syncLocalVaultToCloud() {
             if (!fbDb || !isCloudLoggedIn) return;
             try {
+                for (const f of (DB.officeFolders || [])) {
+                    if (f && f.id) await saveOfficeFolderToCloud(f);
+                }
                 const localMpo = await getAllVaultRecords(OFFICE_STORE_MPO);
                 for (const rec of localMpo) {
                     if (rec && rec.id && rec.dataUrl && !_knownCloudMpoIds.has(String(rec.id))) {
@@ -3855,8 +3943,10 @@ function getSavedFirebaseConfig() {
             if (!name || !role || pin.length < 4) { showToast('নাম, পদবি এবং অন্তত ৪ ডিজিটের পিন দিন!', 'error'); return; }
             DB.officeFolders = DB.officeFolders || [];
             const id = 'fld_' + Date.now();
-            DB.officeFolders.push({ id, name, role, pinHash: hashPin(pin) });
+            const newFolder = { id, name, role, pinHash: hashPin(pin) };
+            DB.officeFolders.push(newFolder);
             persistDB();
+            saveOfficeFolderToCloud(newFolder);
             _unlockedOfficeFolderId = id;
             document.getElementById('office-folder-name').value = '';
             document.getElementById('office-folder-role').value = '';
@@ -3913,6 +4003,7 @@ function getSavedFirebaseConfig() {
             if (!nextPin || nextPin.trim().length < 4) { showToast('কমপক্ষে ৪ ডিজিটের পিন দিন।', 'error'); return; }
             folder.pinHash = hashPin(nextPin.trim());
             persistDB();
+            saveOfficeFolderToCloud(folder);
             showToast('ফোল্ডারের পিন পরিবর্তন হয়েছে!');
         }
 
@@ -3922,6 +4013,7 @@ function getSavedFirebaseConfig() {
             const pin = prompt(`"${folder.name}"-এর ফোল্ডার মুছতে পিন নম্বর দিন:`);
             if (!pin || hashPin(pin.trim()) !== folder.pinHash) { showToast('ভুল পিন! ফোল্ডার মোছা হয়নি।', 'error'); return; }
             DB.officeFolders = (DB.officeFolders || []).filter(f => String(f.id) !== String(folderId));
+            deleteOfficeFolderFromCloud(folderId);
             // Also delete documents inside this folder locally & in cloud
             const localDocs = await getAllVaultRecords(OFFICE_STORE_DOCS);
             localDocs.filter(d => String(d.folderId) === String(folderId)).forEach(d => {
@@ -4083,6 +4175,13 @@ function getSavedFirebaseConfig() {
             Object.values(_cloudVaultCache.office_docs || {}).forEach(d => { if (d && d.id) docMap.set(String(d.id), d); });
             localDocs.forEach(d => { if (d && d.id) docMap.set(String(d.id), Object.assign({}, docMap.get(String(d.id)) || {}, d)); });
             const docs = Array.from(docMap.values()).filter(d => String(d.folderId) === String(folder.id)).sort((a, b) => String(b.id).localeCompare(String(a.id)));
+            docs.forEach(d => {
+                if (!d.dataUrl && d.hasCloudData && fbDb) {
+                    fetchVaultDataUrlFromCloud('office_docs', d.id, d).then(url => {
+                        if (url && _unlockedOfficeFolderId === folder.id) renderOfficeWorkspace();
+                    });
+                }
+            });
             const listEl = document.getElementById('office-folder-docs-list');
             if (!docs.length) {
                 listEl.innerHTML = '<div class="col-span-full text-xs text-slate-500 bg-white border rounded-xl p-4">এই ফোল্ডারে এখনো কোনো স্ক্যান কপি, PDF বা ইমেজ সেভ করা হয়নি।</div>';
@@ -4536,6 +4635,29 @@ function getSavedFirebaseConfig() {
             { name: 'গার্হস্থ্য বিজ্ঞান', full: 100 }
         ];
 
+        function normalizeSubjectAlias(name) {
+            const t = String(name || '').trim();
+            if (t === 'কৃষি শিক্ষা' || t === 'কৃষিশিক্ষা') return 'কৃষি/কৃষিশিক্ষা';
+            return t;
+        }
+
+        function enforceSingleOptionalRole(rolesObj, preferredOptName = '') {
+            if (!rolesObj || typeof rolesObj !== 'object') return;
+            const optKeys = Object.keys(rolesObj).filter(k => rolesObj[k] === 'opt');
+            if (optKeys.length <= 1) return;
+            let keep = preferredOptName && rolesObj[preferredOptName] === 'opt'
+                ? preferredOptName
+                : (window._lastSelectedOptionalSubject && rolesObj[window._lastSelectedOptionalSubject] === 'opt'
+                    ? window._lastSelectedOptionalSubject
+                    : optKeys[optKeys.length - 1]);
+            const keepAlias = normalizeSubjectAlias(keep);
+            optKeys.forEach(k => {
+                if (k !== keep && normalizeSubjectAlias(k) !== keepAlias) {
+                    rolesObj[k] = 'comp';
+                }
+            });
+        }
+
         function ensureSubjectSelectionState() {
             DB.subjectRoles = DB.subjectRoles || {};
             const allSubs = (DB.subjects || []).map(s => s.name);
@@ -4556,6 +4678,7 @@ function getSavedFirebaseConfig() {
                 const optCandidate = allSubs.find(n => V21_OPTIONAL_POOL.some(o => o.name === n));
                 if (optCandidate) DB.subjectRoles[optCandidate] = 'opt';
             }
+            enforceSingleOptionalRole(DB.subjectRoles);
         }
 
         function getSubjectRole(subName) {
@@ -4567,11 +4690,19 @@ function getSavedFirebaseConfig() {
             ensureSubjectSelectionState();
             const compList = [];
             const optList = [];
+            const seen = new Set();
             (DB.subjects || []).forEach(sub => {
+                if (!sub || !sub.name || seen.has(sub.name)) return;
+                seen.add(sub.name);
                 const role = DB.subjectRoles[sub.name] || 'comp';
                 if (role === 'opt') optList.push(sub);
-                else compList.push(sub);
+                else if (role === 'comp') compList.push(sub);
             });
+            const optName = window._lastSelectedOptionalSubject || Object.keys(DB.subjectRoles || {}).find(k => DB.subjectRoles[k] === 'opt');
+            if (optName && !optList.some(s => s.name === optName)) {
+                const hit = (DB.subjects || []).find(s => s.name === optName) || V21_OPTIONAL_POOL.find(o => o.name === optName) || { name: optName, full: 100 };
+                optList.unshift(hit);
+            }
             return { compList, optList, ordered: [...compList, ...optList] };
         }
 
@@ -4590,29 +4721,48 @@ function getSavedFirebaseConfig() {
 
         function setSubjectRole(subName, role) {
             ensureSubjectSelectionState();
+            const cleanName = String(subName || '').trim();
+            if (!cleanName) return;
+            DB.subjects = DB.subjects || [];
+            if (!DB.subjects.some(s => s.name === cleanName)) {
+                const poolHit = V21_OPTIONAL_POOL.find(o => o.name === cleanName);
+                DB.subjects.push({ name: cleanName, full: poolHit ? poolHit.full : 100 });
+            }
+            const targetAlias = normalizeSubjectAlias(cleanName);
             if (role === 'opt') {
-                // Single optional (4th subject) selection matching Index v21 behavior
                 Object.keys(DB.subjectRoles).forEach(k => {
                     if (DB.subjectRoles[k] === 'opt') DB.subjectRoles[k] = 'comp';
                 });
-                DB.subjectRoles[subName] = 'opt';
+                (DB.subjects || []).forEach(s => {
+                    if (normalizeSubjectAlias(s.name) === targetAlias) {
+                        DB.subjectRoles[s.name] = 'comp';
+                    }
+                });
+                DB.subjectRoles[cleanName] = 'opt';
+                window._lastSelectedOptionalSubject = cleanName;
             } else {
-                DB.subjectRoles[subName] = 'comp';
+                DB.subjectRoles[cleanName] = 'comp';
+                if (window._lastSelectedOptionalSubject === cleanName) {
+                    window._lastSelectedOptionalSubject = '';
+                }
             }
+            window._localRoleWriteUntil = Date.now() + 15000;
+            enforceSingleOptionalRole(DB.subjectRoles, role === 'opt' ? cleanName : '');
             persistDB();
             renderSubjectPlusPanels();
             renderSubjectsManager();
             loadStudentForEntry();
-            showToast(`"${subName}" ${role === 'opt' ? 'অপশনাল' : 'ঐচ্ছিক'} হিসেবে নির্ধারিত হয়েছে!`);
+            showToast(`"${cleanName}" ${role === 'opt' ? 'অপশনাল' : 'ঐচ্ছিক'} হিসেবে মূল বিষয়ে যুক্ত হয়েছে!`);
         }
 
         function toggleCompSubjectRole(subName, checked) {
             ensureSubjectSelectionState();
-            if (checked) {
-                DB.subjectRoles[subName] = 'comp';
-            } else {
-                delete DB.subjectRoles[subName];
+            DB.subjectRoles[subName] = checked ? 'comp' : 'off';
+            if (window._lastSelectedOptionalSubject === subName && checked) {
+                window._lastSelectedOptionalSubject = '';
             }
+            window._localRoleWriteUntil = Date.now() + 5000;
+            enforceSingleOptionalRole(DB.subjectRoles);
             persistDB();
             renderSubjectPlusPanels();
             renderSubjectsManager();
@@ -4652,7 +4802,7 @@ function getSavedFirebaseConfig() {
                     const safeName = String(sub.name).replace(/'/g, "\'");
                     return `<label class="flex items-center justify-between gap-2 border rounded-xl px-3 py-2 bg-slate-50 text-xs cursor-pointer">
                         <span class="flex items-center gap-2 min-w-0">
-                            <input type="radio" name="v21_opt_radio" ${isOpt ? 'checked' : ''} onchange="setSubjectRole('${safeName}', 'opt')" class="w-4 h-4 accent-blue-700">
+                            <input type="radio" name="v21_opt_radio" ${isOpt ? 'checked' : ''} onclick="setSubjectRole('${safeName}', 'opt')" onchange="setSubjectRole('${safeName}', 'opt')" class="w-4 h-4 accent-blue-700">
                             <span class="font-bold text-slate-900 truncate">${sub.name}</span>
                         </span>
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isOpt ? 'bg-blue-100 text-blue-900' : 'bg-slate-200 text-slate-600'}">${isOpt ? 'অপশনাল' : 'ঐচ্ছিক'}</span>
@@ -4748,6 +4898,8 @@ function getSavedFirebaseConfig() {
             s.name = document.getElementById('entry-name').value.trim() || `রোল ${s.roll}`;
             const activeSubs = getSelectedSubjectsForEntry().ordered;
             activeSubs.forEach((_, i) => autoSaveSubject(i));
+            window._localRoleWriteUntil = Date.now() + 5000;
+            enforceSingleOptionalRole(DB.subjectRoles);
             persistDB();
             renderClassSheet();
             if (notify) showToast('নম্বর স্থায়ীভাবে সংরক্ষিত হয়েছে!');
